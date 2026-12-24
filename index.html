@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Proof of Wobble</title>
+  </head>
+  <body>
+    <main>
+      <h1>Proof of Wobble</h1>
+      <p id="message" role="status"></p>
+      <button id="start" type="button" hidden>Start</button>
+      <section id="live" hidden>
+        <p>Acceleration including gravity (m/s²)<br /><output id="acceleration" aria-live="off"></output></p>
+        <p>Rotation rate (degrees per second)<br /><output id="rotation" aria-live="off"></output></p>
+        <p>Readings per second<br /><output id="rate" aria-live="off"></output></p>
+        <button id="save" type="button" hidden>Save trace</button>
+        <button id="start-over" type="button">Start over</button>
+        <p id="save-result" role="status"></p>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
