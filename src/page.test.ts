@@ -77,7 +77,7 @@ test("refusing access explains how to allow it and leaves a way to try again", a
   await settle();
 
   expect(message()).toMatch(/refused/);
-  expect(message()).toMatch(/new tab/);
+  expect(message()).toMatch(/quit the browser/);
   expect(shown("start")).toBe(true);
   expect(shown("live")).toBe(false);
 });

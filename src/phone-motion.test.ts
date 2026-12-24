@@ -55,6 +55,13 @@ test.each([
   expect(await phoneMotion.requestAccess()).toBe(expected);
 });
 
+test("the browser is asked at once, while the tap still counts", () => {
+  const requestPermission = vi.fn(async () => "granted");
+  vi.stubGlobal("DeviceMotionEvent", { requestPermission });
+  void phoneMotion.requestAccess();
+  expect(requestPermission).toHaveBeenCalledOnce();
+});
+
 test("a browser that needs no permission grants access", async () => {
   vi.stubGlobal("DeviceMotionEvent", {});
   expect(await phoneMotion.requestAccess()).toBe("granted");

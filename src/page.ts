@@ -9,8 +9,7 @@ const messages = {
   asking: "Allow motion access to continue.",
   refused:
     "Motion access was refused. Tap Start and choose Allow. " +
-    "If your browser doesn't ask again, close this tab and open the page in a new tab. " +
-    "If it still doesn't ask, quit the browser and open it again.",
+    "If your browser doesn't ask again, quit the browser, then open this page again.",
   unsupported: "No motion sensors found. Open this page on an iPhone. Already on one? Reload the page.",
   live: "Move your phone. The numbers follow it.",
 };
