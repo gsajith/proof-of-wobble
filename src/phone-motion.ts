@@ -2,7 +2,7 @@ import type { MotionSource } from "./motion";
 
 export const hasMotionEvents = () => "DeviceMotionEvent" in window;
 
-/** Only iPhone and iPad browsers have requestPermission. */
+/** iPhone browsers have requestPermission. Some others leave it out and need no permission. */
 type PermissionGate = { requestPermission?: () => Promise<"granted" | "denied"> };
 
 /** The phone's own motion sensors. */
