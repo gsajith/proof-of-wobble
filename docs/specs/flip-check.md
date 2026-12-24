@@ -1,0 +1,95 @@
+# Flip check: the first demo
+
+Source: Gautham's kickoff answers of 2026-12-24. Terms are in [GLOSSARY.md](../../GLOSSARY.md), decisions in [docs/adr](../adr).
+
+## Problem statement
+
+Gautham wants to show that a phone's motion sensors can work as a playful captcha. Today there is nothing to film or hand to someone. The idea only lands when a person sees a real phone react to a real flip.
+
+## Solution
+
+A web page for iPhone. It asks the person to lay the phone on a flat surface and tap Start, then pick it up, flip it upside down and flip it back. A signal graph moves with the phone throughout. When the phone is back, a checkmark says they are human. Rules in the browser make the decision from the signal, so a phone that never flipped never gets the checkmark.
+
+## User stories
+
+1. As a person taking the flip check, I want to know to lay my phone flat before I start, so that I begin correctly.
+2. As a person taking the flip check, I want one obvious Start button, so that I know what to do first.
+3. As a person taking the flip check, I want the motion-permission prompt to appear only after I tap Start, so that I know why it is asking.
+4. As a person who allowed motion access, I want the attempt to begin without a second tap on Start, so that the prompt does not break the flow.
+5. As a person who refused motion access, I want to be told what happened and how to allow it, so that I can recover.
+6. As a person whose phone is not flat and still, I want to be asked to lay it down, so that the attempt can begin.
+7. As a person taking the flip check, I want to be told to pick the phone up, flip it upside down and flip it back, so that I know the whole action before the screen faces away from me.
+8. As a person taking the flip check, I want the signal graph to move as my phone moves, so that I can see it is really sensing me.
+9. As a person who completed a flip, I want a checkmark by the time I look at the screen again, so that I know I passed.
+10. As a person who flipped the phone over either its long or its short edge, I want both to count, so that I can flip it naturally.
+11. As a person who flips slowly or quickly, I want either to count, so that I do not need to match a hidden speed.
+12. As a person who made a partial flip, I want to be able to try the flip again, so that one bad movement does not end the attempt.
+13. As a person in the middle of an attempt, I want to start over, so that I always have a way out.
+14. As a person who passed, I want to go again, so that I can show someone else.
+15. As a person whose phone turns the page sideways during a flip, I want the attempt to continue, so that screen rotation does not cost me the check.
+16. As a person who left the page or locked the phone mid-attempt, I want to return to the start, so that I am not judged on a gap in the signal.
+17. As a visitor on a computer or an unsupported phone, I want to be told to open the page on an iPhone, so that I am not left with a dead Start button.
+18. As a person using VoiceOver, I want instructions and the checkmark announced, so that I can follow the check without seeing it.
+19. As a person who prefers reduced motion, I want a calmer checkmark, so that the page respects my setting.
+20. As a person who cares about privacy, I want my signal to stay on my phone, so that taking the check costs me nothing.
+21. As Gautham, I want the page to work in Safari on my iPhone, so that I can film it.
+22. As Gautham, I want to confirm the permission prompt in Chrome on my iPhone, so that I know whether I can rely on it.
+23. As Gautham, I want a phone left on the table never to pass, so that the demo is honest.
+24. As Gautham, I want a shake or a tilt never to pass, so that the check means a flip happened.
+25. As Gautham, I want the signal graph to read well on camera, so that the video explains itself.
+26. As Gautham, I want to pick the look from several real pages, so that I choose by seeing.
+27. As Gautham, I want to save a trace from my phone, so that the rules can be tuned on my own hand.
+28. As an agent working on this repo, I want to replay a trace in a desktop browser, so that I can see the graph and checkmark without a phone.
+29. As an agent working on this repo, I want the rules tested against traces, so that tuning cannot silently break them.
+
+## Implementation decisions
+
+- One static page built with Vite and plain TypeScript (ADR 0006). No server, model, analytics or storage of signals (ADR 0001).
+- Four parts. The motion source asks for permission and emits readings. The flip detector turns readings into progress and a result. The signal graph draws readings. The page moves through its states and connects the other three.
+- A reading holds a timestamp, acceleration including gravity on three axes, and rotation rate on three axes. A trace is a list of readings. The real sensor and a replayed trace provide readings through the same interface.
+- iPhone browsers require the permission request to come directly from a tap, on an HTTPS page. The request happens in the Start tap itself, with nothing awaited before it.
+- The page states are: ready, asking permission, permission refused, unsupported, waiting for the resting start, watching for the flip, passed.
+- The flip detector is a pure module with no browser access. It takes readings in order and reports one of: waiting for the resting start, watching, upside down, passed.
+- The detector learns which way gravity points during the resting start and measures turns relative to that. This avoids depending on the sign convention a browser uses.
+- A pass needs all of these in order: a resting start, a turn to nearly upside down, and a return to nearly screen up. Rotation-rate readings must also agree that the phone turned through that movement. A partial flip returns the detector to watching.
+- Starting values are chosen from synthetic traces, then tuned on Gautham's own flips and one or two fake attempts. They live together in one place.
+- Trace saving is a hidden aid reached with a URL parameter. The trace leaves the phone only if Gautham shares it himself.
+- A development-only URL parameter replays a trace, so the graph and checkmark can be reached in one action on a desktop. It is absent from the production build, where only real sensor readings can pass.
+- The look follows the direction Gautham picks (ADR 0004). Until then, screens use unstyled elements.
+
+## Testing decisions
+
+- Tests check outside behavior: a trace goes in and a result comes out. They do not check internal angles or intermediate counters.
+- There is one unit-test seam, the flip detector fed with traces. The repo has no existing tests to follow.
+- Passing traces: a flip over the long edge, one over the short edge, a slow one and a fast one.
+- Traces that must not pass: a phone at rest, a lift and return without a flip, a partial flip, a shake, and a phone turned upside down and left there.
+- The graph and checkmark are checked by replaying traces in a desktop browser. They get no unit tests.
+- No agent can test phone sensors in a desktop browser. Gautham checks sensor work on his own iPhone at https://proof-of-wobble.vercel.app after each merge, because that address serves `main`.
+
+## Out of scope
+
+- Detecting robots, scripted attackers, or showing a failing case (ADR 0003).
+- Android, and any iPhone browser other than Safari and Chrome (ADR 0002).
+- A server, a trained model, accounts and collecting anyone's signals.
+- The two later phases below.
+
+## Later phases
+
+**Phase 2: hand-wobble check.** The person holds the phone, and the check looks for the small natural movements of a human hand. Gautham called this "a nice follow-up demo". How it decides, and what the person sees, is not settled and gets its own spec.
+
+**Phase 3: human-only feed.** A real social feed where people use Sign in with X and every post requires an action with the phone. It has a server, and the check runs there; a Vercel serverless function is fine. It needs its own grill before a spec and a full security audit before it goes public.
+
+## Assumptions
+
+The answers do not settle these. Each is the simplest reading, and Gautham can overrule any of them.
+
+1. "Upside down" means the screen faces the floor, not the phone turned head to toe while still facing the person.
+2. The phone passes once it is screen up again, in the hand or on the surface. It does not have to be put back down.
+3. Both flip directions and both edges count.
+4. There is no time limit and no failure screen. A missed flip leaves the page watching, with a way to start over.
+5. "Fake attempts" for tuning means movements by hand that are not flips, such as a shake or a partial flip.
+6. The page sends no signals anywhere and has no analytics.
+7. No sound is required. iPhone browsers offer no dependable vibration for web pages, so nothing relies on it.
+8. The page is in English and is a standalone demo, not a widget other sites can embed.
+9. The page is public at its Vercel address but is not launched or promoted. If that changes, run `/seo-audit` first.
+10. The test traces of Gautham's hand are committed to this public repo. They hold only motion numbers and times.

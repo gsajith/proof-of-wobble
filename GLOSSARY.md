@@ -1,0 +1,49 @@
+# Proof of Wobble
+
+A toy proof-of-human captcha that uses how a person moves their phone. It may only ever be a proof-of-concept video.
+
+## Language
+
+**Flip check**:
+The captcha in the first demo. A person starts with the phone resting flat, does one flip, and gets the checkmark.
+_Avoid_: Challenge, puzzle, gesture test
+
+**Flip**:
+Picking the phone up, turning it upside down so the screen faces the floor, and turning it back so the screen faces up.
+_Avoid_: Rotation, spin, shake
+
+**Resting start**:
+The phone lying flat and still, screen up, just before a flip.
+_Avoid_: Calibration, idle
+
+**Attempt**:
+One try at the flip check, from Start until the checkmark or until the person starts over.
+_Avoid_: Session, run
+
+**Partial flip**:
+A movement that never turns the phone fully upside down, or never brings it back. It does not pass.
+_Avoid_: Failure, robot
+
+**Checkmark**:
+The moment that tells the person they passed the flip check and are human.
+_Avoid_: Success screen, badge
+
+**Signal**:
+What the phone's motion sensors report while an attempt is under way.
+_Avoid_: Telemetry, data
+
+**Signal graph**:
+The live drawing of the signal on screen during an attempt.
+_Avoid_: Chart, visualizer
+
+**Trace**:
+A saved signal from one attempt, used to tune and test the flip check.
+_Avoid_: Log, recording, sample
+
+**Hand wobble**:
+The small natural movements of a hand holding a phone. The second demo is built on it; the flip check does not measure it.
+_Avoid_: Jitter, noise, tremor
+
+**Human-only feed**:
+The third demo: a social feed where every post requires a check with the phone.
+_Avoid_: Fake social app
