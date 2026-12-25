@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import html from "../index.html?raw";
+import { flips } from "./synthetic-traces";
 import type { MotionSource, Reading, Trace } from "./motion";
 import { startPage } from "./page";
 
@@ -129,6 +130,70 @@ test("access granted after the page was left does not start an attempt", async (
   await settle();
   expect(shown("live")).toBe(false);
   expect(shown("start")).toBe(true);
+});
+
+/** A motion source whose readings the test sends by hand. */
+function byHand() {
+  const listeners = new Set<(reading: Reading) => void>();
+  const source: MotionSource = {
+    requestAccess: async () => "granted",
+    listen(onReading) {
+      listeners.add(onReading);
+      return () => listeners.delete(onReading);
+    },
+  };
+  return { source, listeners, send: (trace: Trace) => trace.forEach((r) => listeners.forEach((l) => l(r))) };
+}
+
+test("the page asks for the resting start, then the flip, then says it passed", async () => {
+  const { source, send } = byHand();
+  const flip = flips["long-edge"];
+  open(source);
+  element("start").click();
+  await settle();
+  send(flip.slice(0, 1));
+  expect(message()).toMatch(/flat/);
+  send(flip.slice(1, 60));
+  expect(message()).toMatch(/upside down/);
+  expect(shown("start")).toBe(false);
+
+  // Halfway through, the phone turns the page sideways.
+  send(flip.slice(60, 140));
+  window.dispatchEvent(new Event("orientationchange"));
+  window.dispatchEvent(new Event("resize"));
+  send(flip.slice(140));
+  expect(message()).toMatch(/passed/);
+});
+
+test("after passing, Go again starts a new attempt that needs its own flip", async () => {
+  const { source, send, listeners } = byHand();
+  open(source);
+  element("start").click();
+  await settle();
+  send(flips["long-edge"]);
+  expect(element("start").textContent).toBe("Go again");
+
+  element("start").click();
+  await settle();
+  expect(listeners.size).toBe(1);
+  send(flips["long-edge"].slice(0, 60));
+  expect(message()).not.toMatch(/passed/);
+  send(flips["long-edge"].slice(60));
+  expect(message()).toMatch(/passed/);
+});
+
+test("starting over partway through a flip needs a whole new flip", async () => {
+  const { source, send } = byHand();
+  const flip = flips["long-edge"];
+  open(source);
+  element("start").click();
+  await settle();
+  send(flip.slice(0, 140));
+  element("start-over").click();
+  element("start").click();
+  await settle();
+  send(flip.slice(140));
+  expect(message()).not.toMatch(/passed/);
 });
 
 test("Save trace appears only when asked for, and shares the readings so far", async () => {
