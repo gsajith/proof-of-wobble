@@ -1,0 +1,138 @@
+@font-face {
+  font-family: "Big Shoulders";
+  src: url(./fonts/big-shoulders.woff2);
+  font-weight: 400 900;
+}
+@font-face {
+  font-family: "Public Sans";
+  src: url(./fonts/public-sans.woff2);
+  font-weight: 400 800;
+}
+
+/* Two colours, one word, one line. Ink on paper is 6.0:1, white on ink is 19.5:1. */
+:root {
+  --paper: #ff5226;
+  --ink: #140a06;
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+html {
+  background: var(--paper);
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  height: 100dvh;
+  overflow: hidden;
+  color: var(--ink);
+  font-family: "Public Sans", sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+}
+main {
+  height: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+}
+/* The canvas runs edge to edge. */
+#stage {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  margin: 0 -20px 14px;
+}
+canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+/* The canvas draws the big word, so the heading is only for screen readers. */
+#title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+#instruction {
+  font-weight: 700;
+  font-size: 21px;
+  line-height: 1.25;
+  margin-bottom: 16px;
+  min-height: 2.5em;
+  text-wrap: pretty;
+}
+button {
+  appearance: none;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 20px;
+  font: 700 24px/1.2 "Public Sans", sans-serif;
+  background: var(--ink);
+  color: #fff;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+button:active {
+  filter: brightness(0.88);
+}
+button:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+/* While an attempt runs, the only control is the way out, so it steps back. */
+button.quiet {
+  background: transparent;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+[hidden] {
+  display: none !important;
+}
+/* The hidden aid that ?trace shows. */
+#save {
+  min-height: 44px;
+  margin-bottom: 12px;
+  font-size: 17px;
+}
+#save-result:not(:empty) {
+  margin-bottom: 12px;
+}
+
+/* A phone on its side is too short for the stack, so the words and button move beside the poster. */
+@media (orientation: landscape) and (max-height: 500px) {
+  main {
+    max-width: none;
+    display: grid;
+    grid-template: 1fr auto auto / 3fr 2fr;
+    column-gap: 24px;
+    padding-left: env(safe-area-inset-left);
+    padding-right: max(20px, env(safe-area-inset-right));
+  }
+  #stage {
+    grid-row: 1 / -1;
+    margin: 0;
+  }
+  #message {
+    align-self: end;
+  }
+  #instruction {
+    font-size: 18px;
+  }
+  #button {
+    min-height: 52px;
+  }
+  #trace,
+  #button {
+    grid-column: 2;
+  }
+}
