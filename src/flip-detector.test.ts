@@ -5,10 +5,10 @@ import { recordedTraces } from "./recorded-traces";
 import { fakes, flips } from "./synthetic-traces";
 import { scale } from "./vector";
 
-function passes(trace: Trace) {
-  const detect = createFlipDetector();
-  return trace.map(detect).at(-1) === "passed";
-}
+/** What the detector says at each reading. */
+const follow = (trace: Trace) => trace.map(createFlipDetector());
+const progressOf = (trace: Trace) => follow(trace).map(({ progress }) => progress);
+const passes = (trace: Trace) => progressOf(trace).at(-1) === "passed";
 
 const withOppositeSign = (trace: Trace): Trace =>
   trace.map((reading) => ({ ...reading, acceleration: scale(reading.acceleration, -1) }));
@@ -27,11 +27,11 @@ test.each(Object.entries(fakes))("a fake attempt does not pass: %s", (_, trace) 
 });
 
 test("a phone lying on a table is a resting start", () => {
-  expect(recordedTraces.table.map(createFlipDetector()).at(-1)).toBe("watching");
+  expect(progressOf(recordedTraces.table).at(-1)).toBe("watching");
 });
 
 test("a phone held level in the hand is never a resting start", () => {
-  const progress = recordedTraces["hand-held-level"].map(createFlipDetector());
+  const progress = progressOf(recordedTraces["hand-held-level"]);
   expect(new Set(progress)).toEqual(new Set(["waiting for rest"]));
 });
 
@@ -55,7 +55,7 @@ function held(trace: Trace, until: number): Trace {
 
 test.each(["no-flip", "wobbly-no-flip"] as const)("no flip within 15 seconds of picking the phone up fails: %s", (name) => {
   const trace = fakes[name];
-  const failedAt = trace[trace.map(createFlipDetector()).indexOf("failed")]!.time;
+  const failedAt = trace[progressOf(trace).indexOf("failed")]!.time;
   // The trace lifts the phone off the table after one second.
   expect(failedAt).toBeGreaterThan(15_900);
   expect(failedAt).toBeLessThan(16_300);
@@ -64,10 +64,24 @@ test.each(["no-flip", "wobbly-no-flip"] as const)("no flip within 15 seconds of 
 test("a phone left upside down fails when the time is up", () => {
   const { length } = fakes["left-upside-down"].filter(({ time }) => time < 3000);
   const trace = held(fakes["left-upside-down"].slice(0, length), 20_000);
-  expect(trace.map(createFlipDetector()).at(-1)).toBe("failed");
+  expect(progressOf(trace).at(-1)).toBe("failed");
 });
 
 test("a phone that stays on the table never runs out of time", () => {
   const trace = held(fakes.rest, 60_000).map((reading, i) => ({ ...fakes.rest[i % fakes.rest.length]!, time: reading.time }));
-  expect(trace.map(createFlipDetector()).at(-1)).toBe("watching");
+  expect(progressOf(trace).at(-1)).toBe("watching");
+});
+
+test("the time left runs from the pickup, and is full again after a new resting start", () => {
+  const lifted = follow(fakes["no-flip"]);
+  const at = (time: number) => lifted[fakes["no-flip"].findIndex((reading) => reading.time >= time)]!.timeLeft;
+  // The trace lifts the phone after one second.
+  expect(at(900)).toBe(1);
+  expect(at(8500)).toBeCloseTo(0.5, 1);
+  expect(at(16_500)).toBe(0);
+
+  // Half a flip, then back on the table.
+  const partial = follow(fakes.partial).map(({ timeLeft }) => timeLeft);
+  expect(Math.min(...partial)).toBeLessThan(0.95);
+  expect(partial.at(-1)).toBe(1);
 });

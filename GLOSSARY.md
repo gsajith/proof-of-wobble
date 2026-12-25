@@ -32,6 +32,10 @@ _Avoid_: Success screen, badge
 The moment that tells the person they failed: no flip within 15 seconds of picking the phone up. It says nothing about robots.
 _Avoid_: Cross, error, rejection
 
+**Countdown bar**:
+The bar that drains over the 15 seconds a person has for the flip, from picking the phone up.
+_Avoid_: Progress bar, timer
+
 **Signal**:
 What the phone's motion sensors report while an attempt is under way.
 _Avoid_: Telemetry, data

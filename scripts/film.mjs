@@ -51,6 +51,7 @@ const states = {
   "2-asking": ["", 1500, { access: "never" }],
   "3-resting-start": [run("rest"), 300],
   "4-watching": [run("long-edge"), 1500],
+  "4b-watching-half-time": [run("no-flip"), 8500],
   "5-upside-down": [run("long-edge"), 2250],
   "6-passed": [run("long-edge"), 5000],
   "7-failed": [run("no-flip"), 18_500],

@@ -119,34 +119,27 @@ export function drawShape(ctx: CanvasRenderingContext2D, shape: Shape, width: nu
 
 /** Draws paths as one line where they meet. The last ends in a point as wide as the line, along its way. */
 export function drawPaths(ctx: CanvasRenderingContext2D, paths: Place[][], width: number, point: number) {
-  const last = paths.at(-1)!;
-  const tip = last.at(-1)!;
   if (point > 1) {
-    // It points from where the line was one point's length ago, so it turns as the line does.
+    const last = paths.at(-1)!;
+    const tip = last.at(-1)!;
+    // The line runs straight into its point, so their edges meet flush and turn together.
+    const straight = point + width / 2;
     let back = last.length - 1;
-    while (back > 0 && distance(last[back]!, tip) < Math.max(point, width / 2)) back--;
+    while (back > 0 && distance(last[back]!, tip) < straight) back--;
     const angle = Math.atan2(tip[1] - last[back]![1], tip[0] - last[back]![0]);
-    const base: Place = [tip[0] - point * Math.cos(angle), tip[1] - point * Math.sin(angle)];
-    const body = last.slice(0, back + 1);
-    while (body.length > 1 && distance(body.at(-1)!, base) < width / 2) body.pop();
-    paths = [...paths.slice(0, -1), [...body, base]];
-
-    const before = body.at(-1)!;
-    const lineAngle = Math.atan2(base[1] - before[1], base[0] - before[0]);
-    for (const side of [width / 2, -width / 2]) {
-      const corner = (angle: number, along = 0): Place => [
-        base[0] - side * Math.sin(angle) + along * Math.cos(angle),
-        base[1] + side * Math.cos(angle) + along * Math.sin(angle),
-      ];
-      // Half the point, and the wedge between it and the line where the line bends. It starts a
-      // pixel early, so no seam shows.
-      ctx.beginPath();
-      ctx.moveTo(base[0] - Math.cos(lineAngle), base[1] - Math.sin(lineAngle));
-      ctx.lineTo(...corner(lineAngle, -1));
-      ctx.lineTo(...corner(angle));
-      ctx.lineTo(...tip);
-      ctx.fill();
-    }
+    const at = (along: number, across: number): Place => [
+      tip[0] - along * Math.cos(angle) - across * Math.sin(angle),
+      tip[1] - along * Math.sin(angle) + across * Math.cos(angle),
+    ];
+    paths = [...paths.slice(0, -1), [...last.slice(0, back + 1), at(point, 0)]];
+    // One piece, begun a little inside the line, so no seam shows.
+    ctx.beginPath();
+    ctx.moveTo(...at(point + 2, width / 2));
+    ctx.lineTo(...at(point, width / 2));
+    ctx.lineTo(...tip);
+    ctx.lineTo(...at(point, -width / 2));
+    ctx.lineTo(...at(point + 2, -width / 2));
+    ctx.fill();
   }
 
   ctx.beginPath();

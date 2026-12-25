@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { chromium, type Browser } from "playwright-core";
+import { chromium, webkit, type Browser } from "playwright-core";
 import { createServer, type ViteDevServer } from "vite";
 import { afterAll, beforeAll, expect, test } from "vitest";
 
@@ -8,8 +8,9 @@ let browser: Browser;
 beforeAll(async () => {
   [server, browser] = await Promise.all([
     createServer({ logLevel: "silent", server: { port: 0 } }).then((server) => server.listen()),
-    // The Chrome already on the machine. GitHub's Ubuntu runners have one too.
-    chromium.launch({ channel: "chrome" }),
+    // The Chrome already on the machine. GitHub's Ubuntu runners have one too. WEBKIT=1 uses
+    // Playwright's WebKit instead, which draws as iPhones do.
+    process.env.WEBKIT ? webkit.launch() : chromium.launch({ channel: "chrome" }),
   ]);
 }, 30_000);
 afterAll(() => Promise.all([browser?.close(), server?.close()]));
@@ -111,6 +112,54 @@ test.concurrent.each(["check", "cross"])("a %s waits until the screen is up and 
   expect(await wordAfter(-9.81, 0)).toBe("DONE");
 });
 
+test.concurrent("an attempt begun before the last result has shown starts the signal afresh", async () => {
+  const page = await openGraph();
+  const right = await page.evaluate(async () => {
+    window.graph.show("FLIP", "signal");
+    window.hold(-9.81, 20_000);
+    window.graph.show("DONE", "cross");
+    window.graph.show("FLAT", "signal");
+    await new Promise((done) => setTimeout(done, 1000));
+    const canvas = document.querySelector("canvas")!;
+    const row = canvas.getContext("2d")!.getImageData(0, Math.floor(canvas.height * 0.6), canvas.width, 1).data;
+    let right = 0;
+    for (let i = 3; i < row.length; i += 4) if (row[i]) right = (i - 3) / 4;
+    return right / canvas.width;
+  });
+  expect(right).toBeGreaterThan(0);
+  expect(right).toBeLessThan(0.3);
+});
+
+test.concurrent("the head is a right-angled point with no seam or step where it joins the line", async () => {
+  const page = await openGraph({ deviceScaleFactor: 3 });
+  /** For each column of the line's last 40 px: where its ink starts and ends, and any gap inside it. */
+  const columns = await page.evaluate(async () => {
+    window.graph.show("FLIP", "signal");
+    window.hold(-9.81, 20_000);
+    await new Promise((done) => setTimeout(done, 1000));
+    const canvas = document.querySelector("canvas")!;
+    const [width, top, rows] = [canvas.width, Math.floor(canvas.height * 0.54), Math.floor(canvas.height * 0.3)];
+    const { data } = canvas.getContext("2d")!.getImageData(0, top, width, rows);
+    const opacity = (x: number, y: number) => data[(y * width + x) * 4 + 3]!;
+    const columns = [];
+    const tip = Math.round(width * 0.85);
+    for (let x = tip - 120; x < tip - 3; x++) {
+      const inked = Array.from({ length: rows }, (_, y) => y).filter((y) => opacity(x, y) > 127);
+      const [start, end] = [inked[0]!, inked.at(-1)!];
+      let gap = false;
+      for (let y = start + 1; y < end; y++) gap ||= opacity(x, y) < 250;
+      columns.push({ start, end, gap });
+    }
+    return columns;
+  });
+  expect(columns.some(({ gap }) => gap)).toBe(false);
+  // The line is 120 rows thick at 3x, and its point narrows by two rows a column over the last 60.
+  for (const [i, { start, end }] of columns.entries()) {
+    expect(Math.abs(end - start + 1 - Math.min(120, 2 * (columns.length + 3 - i)))).toBeLessThan(6);
+    if (i > 0) expect(Math.max(start - columns[i - 1]!.start, columns[i - 1]!.end - end)).toBeLessThan(3);
+  }
+});
+
 test.concurrent("the live line's head stops at 85% of the width", async () => {
   const page = await openGraph();
   const head = await page.evaluate(async () => {
@@ -187,7 +236,8 @@ test.concurrent("a live signal that comes unevenly gives a line whose points nev
       for (let event = 0; event <= i % 3; event++) {
         const tilt = Math.sin(i / 8) * 0.6 + Math.sin(i * 1.7) * 0.05;
         window.dispatchEvent(
-          new DeviceMotionEvent("devicemotion", {
+          // Not a DeviceMotionEvent, which WebKit won't let a script make.
+          Object.assign(new Event("devicemotion"), {
             accelerationIncludingGravity: { x: 9.81 * Math.sin(tilt), y: 0, z: -9.81 * Math.cos(tilt) },
             rotationRate: { alpha: 0, beta: 0, gamma: 0 },
           }),

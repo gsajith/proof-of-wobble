@@ -13,6 +13,8 @@
   </head>
   <body>
     <main>
+      <!-- Drains as the time for the flip runs out. Screen readers hear the limit if it is missed. -->
+      <div id="countdown" aria-hidden="true" hidden></div>
       <div id="stage"><canvas id="graph" role="img" aria-label="Signal graph"></canvas></div>
       <!-- A status region is read out whole, so VoiceOver gets the heading and the instruction. -->
       <div id="message" role="status">

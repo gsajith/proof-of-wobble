@@ -20,10 +20,10 @@ interface Screen {
 
 const screens: Record<PageState, Screen> = {
   ready: {
-    word: "FLAT",
+    word: "HELLO",
     line: "ground",
-    title: "Lay your phone flat",
-    instruction: "Put your phone down, screen up. Then tap Start.",
+    title: "Hello",
+    instruction: "You can prove you're human by moving your phone. Tap start to begin.",
     button: "Start",
   },
   asking: {
@@ -104,6 +104,7 @@ export function startPage(
   const element = (id: string) => document.getElementById(id)!;
   const button = element("button");
   const action = element("action");
+  const countdown = element("countdown");
   const save = element("save");
   const saveResult = element("save-result");
 
@@ -131,6 +132,7 @@ export function startPage(
     write("button", screen.button ?? "");
     action.hidden = !screen.button;
     button.classList.toggle("quiet", underWay(next));
+    countdown.hidden = next !== "watching" && next !== "upside down";
     const hasTrace = screen.line === "signal" || next === "passed" || next === "failed";
     save.hidden = !canSaveTrace || !hasTrace;
     if (!hasTrace) saveResult.textContent = "";
@@ -168,11 +170,13 @@ export function startPage(
       if (trace.length === 0) clearTimeout(timeout);
       // Readings keep coming after a result, so a saved trace holds the whole movement.
       trace.push(reading);
-      const next = detect(reading);
+      const { progress: next, timeLeft } = detect(reading);
+      countdown.style.setProperty("--left", String(timeLeft));
       // Only on a change, so VoiceOver reads each message once.
       if (next !== progress) {
         show(next);
-        if (next === "passed") tick();
+        // The resting start is done, or the flip is.
+        if (progress === "waiting for rest" || next === "passed") tick();
       }
       progress = next;
       graph.add(reading);
@@ -202,7 +206,15 @@ export function startPage(
       { signal },
     );
     // Still inside the tap, so it can ask for motion access.
-    element("haptic").addEventListener("click", () => button.click(), { signal });
+    element("haptic").addEventListener(
+      "click",
+      () => {
+        button.click();
+        // Screen readers don't know about the switch, so it never keeps the focus a mouse gives it.
+        element("haptic").blur();
+      },
+      { signal },
+    );
   }
   // Locking the phone hides the page too.
   document.addEventListener(

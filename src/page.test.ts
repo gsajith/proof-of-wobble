@@ -219,6 +219,46 @@ test("after passing, Go again starts a new attempt that needs its own flip", asy
   expect(message()).toMatch(/human/);
 });
 
+test("a phone that can vibrate does so at Start, after the resting start and on the pass", async () => {
+  const vibrate = vi.fn();
+  vi.stubGlobal("navigator", { vibrate });
+  const { source, send } = byHand();
+  const flip = flips["long-edge"];
+  open(source);
+  element("button").click();
+  await settle();
+  expect(vibrate).toHaveBeenCalledTimes(1);
+  send(flip.slice(0, 60));
+  expect(vibrate).toHaveBeenCalledTimes(2);
+  send(flip.slice(60));
+  expect(vibrate).toHaveBeenCalledTimes(3);
+  vi.unstubAllGlobals();
+});
+
+test("the countdown shows only while the flip can still happen", async () => {
+  const { source, send } = byHand();
+  const trace = fakes["no-flip"];
+  const share = () => Number(element("countdown").style.getPropertyValue("--left"));
+  open(source);
+  expect(shown("countdown")).toBe(false);
+  element("button").click();
+  await settle();
+  send(trace.slice(0, 10));
+  expect(shown("countdown")).toBe(false);
+  send(trace.slice(10, 60));
+  expect(shown("countdown")).toBe(true);
+  expect(share()).toBe(1);
+  send(trace.slice(60, 510));
+  expect(share()).toBeCloseTo(0.5, 1);
+  send(trace.slice(510));
+  expect(shown("countdown")).toBe(false);
+
+  element("button").click();
+  await settle();
+  send(flips["long-edge"]);
+  expect(shown("countdown")).toBe(false);
+});
+
 test("a fail says why, and Go again starts a new attempt that can pass", async () => {
   const { source, send } = byHand();
   open(source);

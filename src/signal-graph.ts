@@ -28,8 +28,8 @@ const SMOOTHING_MS = 40;
 const PUSH_SHARE = 0.15;
 /** The same for the signal, the checkmark and the X. */
 const LINE_WIDTH = 40;
-/** How long the pointed head is. */
-const POINT = 40;
+/** How long the pointed head is. Half the line's width makes its tip a right angle. */
+const POINT = LINE_WIDTH / 2;
 /** Shares of the screen's width: where the signal's head starts, and where it stops and the line scrolls. */
 const HEAD_START = 0.19;
 const HEAD_STOP = 0.85;
@@ -243,13 +243,15 @@ export function createSignalGraph(canvas: HTMLCanvasElement): SignalGraph {
 
   /** Changes what is on screen, moving from what is there now. */
   function change(nextWord: string, nextLine: Line) {
+    // A new attempt can begin before the last one's result has shown. It starts the signal afresh.
+    const restart = waiting && nextLine === "signal";
     waiting = undefined;
     word = nextWord;
-    if (line !== nextLine) {
+    if (line !== nextLine || restart) {
       const [width, height] = [canvas.clientWidth, canvas.clientHeight];
       const [now, t] = [shape(width, height), eased()];
       from = {
-        shape: from ? between(from.shape, now, t) : now,
+        shape: !from ? now : reducedMotion.matches ? (moved() < 0.5 ? from.shape : now) : between(from.shape, now, t),
         share: mix(from?.share ?? wordShare(), wordShare(), t),
         turn: mix(from?.turn ?? 1, wordTurn(), t),
         at: performance.now(),

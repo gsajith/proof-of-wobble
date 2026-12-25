@@ -43,8 +43,14 @@ export function screenSide(acceleration: Axes): Axes | undefined {
   return angleBetween(acceleration, side) <= limits.screenSideDegrees ? side : undefined;
 }
 
-/** Follows one attempt. Give it readings in order, and each call returns the progress so far. */
-export function createFlipDetector(): (reading: Reading) => FlipProgress {
+export interface FlipReport {
+  progress: FlipProgress;
+  /** The share of the time for the flip that is left: 1 at rest, then down to 0. */
+  timeLeft: number;
+}
+
+/** Follows one attempt. Give it readings in order, and each call reports the progress so far. */
+export function createFlipDetector(): (reading: Reading) => FlipReport {
   let progress: FlipProgress = "waiting for rest";
   let previous: Reading | undefined;
   /** The readings since the phone was last flat and still. */
@@ -79,7 +85,9 @@ export function createFlipDetector(): (reading: Reading) => FlipProgress {
     return scale(still.sum, 1 / still.count);
   }
 
-  return (reading) => {
+  const timeLeft = ({ time }: Reading) => (rest ? Math.max(0, 1 - (time - restedAt) / limits.flipMs) : 1);
+
+  function follow(reading: Reading): FlipProgress {
     if (progress === "passed" || progress === "failed") return progress;
     const last = previous ?? reading;
     previous = reading;
@@ -108,9 +116,14 @@ export function createFlipDetector(): (reading: Reading) => FlipProgress {
       restedAt = reading.time;
       carried = now;
       progress = "watching";
-    } else if (rest && reading.time - restedAt > limits.flipMs) {
+    } else if (rest && timeLeft(reading) === 0) {
       progress = "failed";
     }
     return progress;
+  }
+
+  return (reading) => {
+    progress = follow(reading);
+    return { progress, timeLeft: timeLeft(reading) };
   };
 }

@@ -8,11 +8,11 @@ Gautham wants to show that a phone's motion sensors can work as a playful captch
 
 ## Solution
 
-A web page for iPhone. It asks the person to lay the phone on a flat surface and tap Start, then pick it up, flip it upside down and flip it back. A signal graph moves with the phone throughout. When the phone is back, the graph's line bends into a checkmark that says they are human. With no flip within 15 seconds of picking the phone up, it breaks into an X. Rules in the browser make the decision from the signal, so a phone that never flipped never gets the checkmark.
+A web page for iPhone. It greets the person with HELLO and a Start button. After the tap it asks them to lay the phone on a table, then pick it up, flip it upside down and flip it back. A signal graph moves with the phone throughout. When the phone is back, the graph's line bends into a checkmark that says they are human. With no flip within 15 seconds of picking the phone up, it breaks into an X. Rules in the browser make the decision from the signal, so a phone that never flipped never gets the checkmark.
 
 ## User stories
 
-1. As a person taking the flip check, I want to know to lay my phone flat before I start, so that I begin correctly.
+1. As a person taking the flip check, I want to know what the check is before I start, and to lay my phone flat once I have, so that I begin correctly.
 2. As a person taking the flip check, I want one obvious Start button, so that I know what to do first.
 3. As a person taking the flip check, I want the motion-permission prompt to appear only after I tap Start, so that I know why it is asking.
 4. As a person who allowed motion access, I want the attempt to begin without a second tap on Start, so that the prompt does not break the flow.
@@ -53,6 +53,7 @@ A web page for iPhone. It asks the person to lay the phone on a flat surface and
 - The detector learns which way gravity points during the resting start and measures turns relative to that. This avoids depending on the sign convention a browser uses.
 - A pass needs all of these in order: a resting start, a turn to nearly upside down, and a return to nearly screen up. Rotation-rate readings must also agree that the phone turned through that movement. A partial flip returns the detector to watching.
 - An attempt fails when 15 seconds go by without a flip after the phone leaves its resting start. Putting the phone back into a resting start resets the time, and a phone that stays on the table never fails.
+- A countdown bar along the top edge drains over those 15 seconds while the page watches for the flip. It is full again whenever the time resets, and goes when a result comes.
 - A result shows once the screen no longer faces the floor and the phone has slowed down, so the person sees it arrive.
 - Motion explains each change: the word turns over as the phone does, and the line bends from one state's shape into the next, always equally thick. With reduced motion both fade instead.
 - Starting values are chosen from synthetic traces, then tuned on Gautham's own flips and one or two fake attempts. They live together in one place.
@@ -68,7 +69,7 @@ A web page for iPhone. It asks the person to lay the phone on a flat surface and
 - Traces that must not pass: a phone at rest, a lift and return without a flip, a partial flip, a shake, and a phone turned upside down and left there. The last one fails when its time is up.
 - The graph and checkmark are checked by replaying traces in a desktop browser. They get no unit tests.
 - One test replays a flip and a fail in headless Chrome at three iPhone sizes and fails if anything is drawn in the canvas's bottom row, because a canvas cuts off what is past its edge without a sign.
-- Every iPhone browser draws with WebKit, and CI has only Chrome. Faults that only WebKit shows are tested by their cause: points on the line that nearly touch, and the word drawn before its font. Look at drawing changes in WebKit at 3x before showing them: `scripts/film.mjs` shoots every state and films every transition.
+- Every iPhone browser draws with WebKit, and CI has only Chrome. Faults that only WebKit shows are tested by their cause: points on the line that nearly touch, and the word drawn before its font. Before showing drawing changes, run the canvas tests with `WEBKIT=1` and look at them in WebKit at 3x: `scripts/film.mjs` shoots every state and films every transition.
 - No agent can test phone sensors in a desktop browser. Gautham checks sensor work on his own iPhone at https://proof-of-wobble.vercel.app after each merge, because that address serves `main`.
 
 ## Out of scope
@@ -94,7 +95,7 @@ The answers do not settle these. Each is the simplest reading, and Gautham can o
 4. Gautham set a time limit on 2026-12-24: no flip within 15 seconds of picking the phone up is a fail. Until then a missed flip leaves the page watching.
 5. "Fake attempts" for tuning means movements by hand that are not flips, such as a shake or a partial flip.
 6. The page sends no signals anywhere and has no analytics.
-7. No sound is required. Nothing relies on vibration either. An iPhone ticks only when a finger lands on a switch control, so an unseen one covers the button. A pass comes from the sensors, so it can't tick there.
+7. No sound is required. Nothing relies on vibration either. An iPhone ticks only when a finger lands on a switch control, so an unseen one covers the button. The end of the resting start and a pass come from the sensors, so they can't tick there. Where the browser lets a page vibrate, all three do.
 8. The page is in English and is a standalone demo, not a widget other sites can embed.
 9. The page is public at its Vercel address but is not launched or promoted. If that changes, run `/seo-audit` first.
 10. The test traces of Gautham's hand are committed to this public repo. They hold only motion numbers and times.

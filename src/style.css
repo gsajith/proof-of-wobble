@@ -26,12 +26,31 @@ body {
   user-select: none;
 }
 main {
+  position: relative;
   height: 100%;
   max-width: 480px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
   padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+}
+/* Along the top edge, away from the signal line. The page sets --left, from 1 down to 0. */
+#countdown {
+  position: absolute;
+  top: env(safe-area-inset-top);
+  left: 0;
+  right: 0;
+  height: 8px;
+  background: var(--ink);
+  transform: scaleX(var(--left, 1));
+  transform-origin: left;
+  /* Long enough to see it fill up again when the phone is put back down. */
+  transition: transform 200ms linear;
+}
+@starting-style {
+  #countdown {
+    transform: scaleX(0);
+  }
 }
 /* The canvas runs edge to edge. */
 #stage {
@@ -178,5 +197,8 @@ button.quiet {
   button:active,
   #action:has(#haptic:active) button {
     transform: none;
+  }
+  #countdown {
+    transition: none;
   }
 }
