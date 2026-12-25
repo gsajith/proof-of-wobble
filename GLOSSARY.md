@@ -44,6 +44,22 @@ _Avoid_: Telemetry, data
 The live drawing of the signal on screen during an attempt.
 _Avoid_: Chart, visualizer
 
+**Print**:
+The signal drawn as rings round a circle, behind `?print`. It belongs to one flip, not to a person.
+_Avoid_: Fingerprint, biometric, ID
+
+**Sweep**:
+The edge that goes once round the print in the 15 seconds a person has for the flip, and inks the rings behind it. With the print it takes the place of the countdown bar.
+_Avoid_: Progress ring, spinner
+
+**Card**:
+What the page becomes after a pass with the print: an orange card that says VERIFIED HUMAN and turns against the phone.
+_Avoid_: Badge, certificate, licence
+
+**Verification number**:
+The code on the card, made from the motion and the time of the pass. It is decoration, and nothing checks it.
+_Avoid_: ID, serial number, token
+
 **Trace**:
 A saved signal from one attempt, used to tune and test the flip check.
 _Avoid_: Log, recording, sample

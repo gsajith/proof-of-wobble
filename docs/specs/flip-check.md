@@ -62,6 +62,17 @@ A web page for iPhone. It greets the person with HELLO and a Start button. After
 - A development-only URL parameter replays a trace, so the graph and checkmark can be reached in one action on a desktop. It works on Vercel's previews too. It is absent from the production build, where only real sensor readings can pass.
 - The look follows the direction Gautham picked, the poster in `sketches/poster/` (ADR 0004). It is the reference for the signal graph and the checkmark. Its signal is simulated, and the build leaves it out.
 
+### The print, behind `?print`
+
+- `?print` opens a second look that may replace the first (ADR 0007). The flip check itself is the same.
+- The signal is drawn as a print. Its rings are faint before Start. The sweep inks them clockwise from the top over the 15 seconds, and the phone's motion bends them where the sweep is. There is no countdown bar.
+- A small phone in the middle of the print moves as the real one does. The rotation rate turns it and gravity corrects it. Nothing senses which way the phone points on the table, so the drawing slowly drifts back to straight.
+- On a pass, plain rings close the rest of the circle and the checkmark takes the small phone's place. On a fail, the X does.
+- One second after a pass the page itself shrinks and tips back until it is the card. It gains VERIFIED, the verification number, and the date and time of the pass.
+- The card turns against the phone, with glare and a shadow. That comes from the same readings as the flip, so replayed traces show it too. The card swings back to the middle within a few seconds, however the phone is held.
+- With reduced motion the card appears without a zoom and does not turn. The small phone still shows how the phone is held, without easing.
+- `?print&tune` adds every setting of the look to the tuning panel. After a replayed trace, the phone's own sensors move the card.
+
 ## Testing decisions
 
 - Tests check outside behavior: a trace goes in and a result comes out. They do not check internal angles or intermediate counters.
