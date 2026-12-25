@@ -4,14 +4,44 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#FF5226" />
-    <link rel="icon" href="data:," />
+    <title>Proof of Wobble: a gyroscope captcha concept</title>
+    <meta name="description" content="Lay your phone flat, then turn the screen to the floor and back. You have 15 seconds. A proof of concept that reads the flip from your phone's motion sensors." />
+    <link rel="canonical" href="https://proof-of-wobble.vercel.app/" />
+    <!-- The link card. X takes the title, description and image from the og tags. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Proof of Wobble" />
+    <meta property="og:url" content="https://proof-of-wobble.vercel.app/" />
+    <meta property="og:title" content="Proof of Wobble: a gyroscope captcha concept" />
+    <meta property="og:description" content="Lay your phone flat, then turn the screen to the floor and back. You have 15 seconds. A proof of concept that reads the flip from your phone's motion sensors." />
+    <!-- Rendered from the page by scripts/share-image.mjs, as the icons are. -->
+    <meta property="og:image" content="https://proof-of-wobble.vercel.app/share.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="An orange card that says Verified human, next to the words Flip your phone to prove you're human. A proof of concept." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/icon.png" type="image/png" sizes="192x192" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <!-- The word's font first: nothing is drawn in its place while it loads. -->
     <link rel="preload" href="/src/fonts/big-shoulders.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/src/fonts/public-sans.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/src/style.css" />
-    <title>Proof of Wobble</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Proof of Wobble",
+        "url": "https://proof-of-wobble.vercel.app/",
+        "applicationCategory": "EntertainmentApplication",
+        "operatingSystem": "iOS"
+      }
+    </script>
   </head>
   <body>
+    <noscript>
+      <p>Proof of Wobble</p>
+      <p>Lay your phone flat, then turn the screen to the floor and back. You have 15 seconds. A proof of concept that reads the flip from your phone's motion sensors.</p>
+      <p>It needs JavaScript and a phone.</p>
+    </noscript>
     <main>
       <div id="stage"><canvas id="graph" role="img" aria-label="Signal graph"></canvas></div>
       <!-- A status region is read out whole, so VoiceOver gets the heading and the instruction. -->
