@@ -126,6 +126,7 @@ export function startPage(
     // The screen faces the floor, or did a moment ago. Nobody would see the text come in.
     element("message").classList.toggle("unseen", next === "upside down" || state === "upside down");
     state = next;
+    // Before the text, which can change the canvas's size.
     graph.show(screen.word, screen.line);
     element("title").textContent = screen.title;
     write("instruction", screen.instruction);

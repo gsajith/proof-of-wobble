@@ -103,8 +103,11 @@ export function createSignalGraph(canvas: HTMLCanvasElement): SignalGraph {
   let shownWord = "";
   /** 1 is the whole word, 0 is turned away. */
   let wordOpen = 1;
-  /** What the line, the word's share and the word's turn are moving away from. */
-  let from: { shape: Shape; share: number; turn: number; at: number } | undefined;
+  /**
+   * What the line, the word's box and the word's turn are moving away from. In pixels, because the
+   * canvas changes size when the text under it does.
+   */
+  let from: { shape: Shape; boxHeight: number; turn: number; at: number } | undefined;
 
   let screenUp: Axes | undefined;
   /** Acceleration, smoothed. */
@@ -129,7 +132,7 @@ export function createSignalGraph(canvas: HTMLCanvasElement): SignalGraph {
   const moved = () =>
     from ? Math.min(1, (performance.now() - from.at) / (isResult(line) ? RESULT_MS : LINE_MS)) : 1;
   const eased = () => (isResult(line) ? easeWithWobble : easeInOut)(moved());
-  const wordShare = () => (isResult(line) ? WORD_SHARE_WITH_RESULT : WORD_SHARE);
+  const wordBox = (height: number) => height * (isResult(line) ? WORD_SHARE_WITH_RESULT : WORD_SHARE);
   /** The word turns over with the phone, and stands upright over a result. */
   const wordTurn = () => (isResult(line) ? 1 : clamp(head?.height ?? 1, -1, 1));
 
@@ -163,7 +166,7 @@ export function createSignalGraph(canvas: HTMLCanvasElement): SignalGraph {
   function drawWord(width: number, height: number) {
     const calm = reducedMotion.matches;
     const t = calm ? (shownWord === word ? 1 : 0) : eased();
-    const boxHeight = height * mix(from?.share ?? wordShare(), wordShare(), t);
+    const boxHeight = mix(from?.boxHeight ?? wordBox(height), wordBox(height), t);
     const open = Math.sin((wordOpen * Math.PI) / 2);
     const turn = calm ? 1 : mix(from?.turn ?? 1, wordTurn(), t) * open;
     // WebKit remembers a word first drawn at no opacity as blank, and keeps drawing it blank.
@@ -252,7 +255,7 @@ export function createSignalGraph(canvas: HTMLCanvasElement): SignalGraph {
       const [now, t] = [shape(width, height), eased()];
       from = {
         shape: !from ? now : reducedMotion.matches ? (moved() < 0.5 ? from.shape : now) : between(from.shape, now, t),
-        share: mix(from?.share ?? wordShare(), wordShare(), t),
+        boxHeight: mix(from?.boxHeight ?? wordBox(height), wordBox(height), t),
         turn: mix(from?.turn ?? 1, wordTurn(), t),
         at: performance.now(),
       };
