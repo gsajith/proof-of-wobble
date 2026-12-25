@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { createFlipDetector } from "./flip-detector";
 import type { Trace } from "./motion";
+import { recordedTraces } from "./recorded-traces";
 import { fakes, flips } from "./synthetic-traces";
 import { scale } from "./vector";
 
@@ -23,6 +24,15 @@ test.each(Object.entries(flips))("a flip passes with gravity's sign reversed: %s
 test.each(Object.entries(fakes))("a fake attempt does not pass: %s", (_, trace) => {
   expect(passes(trace)).toBe(false);
   expect(passes(withOppositeSign(trace))).toBe(false);
+});
+
+test("a phone lying on a table is a resting start", () => {
+  expect(recordedTraces.table.map(createFlipDetector()).at(-1)).toBe("watching");
+});
+
+test("a phone held level in the hand is never a resting start", () => {
+  const progress = recordedTraces["hand-held-level"].map(createFlipDetector());
+  expect(new Set(progress)).toEqual(new Set(["waiting for rest"]));
 });
 
 test("rotation rate alone does not pass when gravity never turned", () => {
