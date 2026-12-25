@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<!--
+  The look Gautham picked for the flip check (issue #3, ADR 0004). A reference, not product code:
+  the signal is simulated, and Vite's build leaves this folder out.
+  Tap Start to play it, or freeze one state with ?state=ready, go, flip or pass.
+-->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FF5226">
+<title>Flip check: poster look</title>
+<style>
+@font-face { font-family: "Big Shoulders"; src: url(big-shoulders.woff2); font-weight: 400 900; }
+@font-face { font-family: "Public Sans"; src: url(public-sans.woff2); font-weight: 400 800; }
+
+/* Two colours, one word, one line. Ink on paper is 6.0:1, white on ink is 19.5:1. */
+:root { --paper: #FF5226; --ink: #140A06; }
+* { box-sizing: border-box; margin: 0; }
+html { background: var(--paper); -webkit-text-size-adjust: 100%; }
+body {
+  height: 100dvh; max-width: 480px; margin: 0 auto; overflow: hidden;
+  display: flex; flex-direction: column;
+  padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+  color: var(--ink); font-family: "Public Sans", sans-serif;
+  -webkit-user-select: none; user-select: none;
+}
+#stage { flex: 1; min-height: 0; position: relative; margin: 0 -20px 14px; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* The canvas draws the big word, so the heading is only for screen readers. */
+#title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#sub { font-weight: 700; font-size: 21px; line-height: 1.25; margin-bottom: 16px; min-height: 2.5em; text-wrap: pretty; }
+button {
+  appearance: none; border: 0; border-radius: 0; cursor: pointer; width: 100%; min-height: 64px; padding: 12px 20px;
+  font: 700 24px/1.2 "Public Sans", sans-serif; background: var(--ink); color: #fff; touch-action: manipulation;
+}
+button:active { filter: brightness(.88); }
+button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+/* While an attempt runs, the only control is the way out, so it steps back. */
+[data-state="go"] button, [data-state="flip"] button { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
+</style>
+</head>
+<body>
+<div id="stage"><canvas aria-hidden="true"></canvas></div>
+<div aria-live="polite"><h1 id="title"></h1><p id="sub"></p></div>
+<button id="btn" type="button"></button>
+<script>
+const INK = "#140A06", FACE = '900 200px "Big Shoulders"';
+const FLIP_AT = 1.7, END = 5.7, TICK_SECONDS = 0.9;
+const FROZEN_AT = { ready: 0, go: 1.2, flip: 4.35, pass: END };
+const STATES = {
+  ready: { word: "FLAT", title: "Lay your phone flat", sub: "Put your phone down, screen up. Then tap Start.", button: "Start" },
+  go: { word: "FLIP", title: "Flip your phone", sub: "Pick it up. Turn the screen to the floor. Turn it back.", button: "Start over" },
+  flip: { word: "FLIP", title: "Keep flipping", sub: "Screen to the floor, then back up to you.", button: "Start over" },
+  pass: { word: "HUMAN", title: "You're human", sub: "One flip, over and back.", button: "Go again" },
+};
+const asked = new URLSearchParams(location.search).get("state");
+const frozen = asked in STATES ? asked : null;
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const ease = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+// How far the phone has turned: 0 is screen up, PI is upside down, 2 PI is back.
+const angle = (t) => Math.PI * (ease((t - 2) / 1.1) + ease((t - 3.55) / 1.15));
+// Made-up signal: 1 is screen up, -1 is upside down, with some shake while the hand holds it.
+function signal(t) {
+  const hand = ease((t - 1.6) / 0.4) * ease((END - 0.1 - t) / 0.7);
+  const shake = Math.sin(t * 9.1) * 0.5 + Math.sin(t * 15.7 + 1) * 0.3 + Math.sin(t * 23.3 + 2) * 0.2;
+  return Math.cos(angle(t)) * (1 - 0.06 * hand) + shake * 0.07 * hand;
+}
+
+const stage = document.getElementById("stage"), canvas = stage.firstChild, ctx = canvas.getContext("2d");
+const [title, sub, button] = ["title", "sub", "btn"].map((id) => document.getElementById(id));
+
+function stroke(points, width, join) {
+  ctx.beginPath(); points.forEach(([x, y]) => ctx.lineTo(x, y));
+  ctx.lineWidth = width; ctx.lineJoin = join; ctx.lineCap = "butt"; ctx.strokeStyle = INK; ctx.stroke();
+}
+
+// The word fills its box edge to edge and turns over with the phone.
+function drawWord(word, w, boxH, turn) {
+  ctx.font = FACE;
+  const m = ctx.measureText(word), cap = m.actualBoundingBoxAscent, wide = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
+  ctx.save();
+  ctx.translate(w / 2, boxH / 2);
+  ctx.scale((w - 40) / wide, (boxH / cap) * (Math.abs(turn) < 0.03 ? 0.03 : turn));
+  ctx.fillStyle = INK;
+  ctx.fillText(word, -wide / 2 + m.actualBoundingBoxLeft, cap / 2);
+  ctx.restore();
+}
+
+// The signal graph runs edge to edge. It starts as the flat ground the phone lies on.
+function drawGraph(w, h, top, t) {
+  const amp = (h - top) / 2 - 32, mid = top + (h - top) / 2 + 8, n = 120;
+  if (state === "ready") return stroke([[0, mid - amp], [w, mid - amp]], 34, "round");
+  const points = Array.from({ length: n + 1 }, (_, i) => { const s = (i / n) * t; return [(s / END) * w, mid - signal(s) * amp]; });
+  stroke([[-30, points[0][1]], ...points], 34, "round");
+}
+
+// drawn runs 0 to 1 along the tick, short leg first.
+function drawTick(w, h, top, drawn) {
+  const s = Math.min(w * 0.92, (h - top) * 0.98), x = (w - s) / 2, y = top + (h - top - s) / 2 + 6;
+  const [a, b, c] = [[0.12, 0.54], [0.4, 0.82], [0.9, 0.2]].map(([u, v]) => [x + u * s, y + v * s]);
+  const first = Math.hypot(b[0] - a[0], b[1] - a[1]), second = Math.hypot(c[0] - b[0], c[1] - b[1]);
+  const along = (p, q, f) => [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f];
+  const length = drawn * (first + second);
+  stroke(length <= first ? [a, along(a, b, length / first)] : [a, b, along(b, c, (length - first) / second)], 66, "miter");
+}
+
+let state, start = 0;
+function enter(next) {
+  if (next === state) return;
+  state = next;
+  document.body.dataset.state = state;
+  title.textContent = STATES[state].title;
+  sub.textContent = STATES[state].sub;
+  button.textContent = STATES[state].button;
+  // Reduced motion: the finished tick fades in and the word never turns.
+  if (state === "pass" && reduced) canvas.animate({ opacity: [0, 1] }, { duration: 400 });
+}
+button.addEventListener("click", () => {
+  if (state === "ready" || state === "pass") { start = performance.now(); enter("go"); }
+  else enter("ready");
+});
+
+function frame(now) {
+  let t = 0, k = 0;
+  if (frozen) { t = FROZEN_AT[frozen]; k = 1; }
+  else if (state !== "ready") {
+    t = Math.max(0, (now - start) / 1000);
+    enter(t < FLIP_AT ? "go" : t < END ? "flip" : "pass");
+    k = reduced ? 1 : Math.min(1, (t - END) / TICK_SECONDS);
+    t = Math.min(t, END);
+  }
+  const dpr = Math.min(3, devicePixelRatio), w = stage.clientWidth, h = stage.clientHeight;
+  const [pw, ph] = [Math.round(w * dpr), Math.round(h * dpr)];
+  if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  const top = h * (state === "pass" ? 0.3 : 0.52);
+  drawWord(STATES[state].word, w, top, reduced ? 1 : Math.cos(angle(t)));
+  if (state === "pass") drawTick(w, h, top, ease(k / 0.6)); else drawGraph(w, h, top, t);
+  requestAnimationFrame(frame);
+}
+enter(frozen ?? "ready");
+Promise.all([document.fonts.load(FACE), document.fonts.ready]).then(() => requestAnimationFrame(frame));
+</script>
+</body>
+</html>
