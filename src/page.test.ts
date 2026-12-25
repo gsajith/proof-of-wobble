@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import html from "../index.html?raw";
-import { flips } from "./synthetic-traces";
+import { fakes, flips } from "./synthetic-traces";
 import type { MotionSource, Reading, Trace } from "./motion";
 import { startPage } from "./page";
+import { replay as replayNamed } from "./replay";
 
 const reading = (time: number): Reading => ({
   time,
@@ -213,5 +214,50 @@ test("Save trace appears only when asked for, and shares the readings so far", a
   await settle();
   expect(JSON.parse(writeText.mock.calls[0]![0])).toEqual(trace);
   expect(element("save-result").textContent).toMatch(/copied/i);
+  vi.unstubAllGlobals();
+});
+
+const named = (traces: Record<string, Trace>, passes: boolean) =>
+  Object.entries(traces).map(([name, trace]) => ({ name, trace, passes }));
+
+test.each([...named(flips, true), ...named(fakes, false)])(
+  "replaying $name through the page passes: $passes",
+  async ({ name, trace, passes }) => {
+    const source = replayNamed(name);
+    const played = vi.fn<(reading: Reading) => void>();
+    open({
+      ...source,
+      listen: (onReading) =>
+        source.listen((reading) => {
+          played(reading);
+          onReading(reading);
+        }),
+    });
+    element("start").click();
+    // A second past the end of the trace.
+    await vi.advanceTimersByTimeAsync(trace.at(-1)!.time - trace[0]!.time + 1000);
+
+    // A fake that never played would not pass either.
+    expect(played).toHaveBeenCalledTimes(trace.length);
+    expect(message()?.includes("passed")).toBe(passes);
+  },
+);
+
+test("a saved trace holds the readings that came after the pass", async () => {
+  const writeText = vi.fn(async (_: string) => {});
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  const { source, send } = byHand();
+  const flip = flips["long-edge"];
+  const after = trace.map((r) => ({ ...r, time: flip.at(-1)!.time + r.time }));
+  open(source, { canSaveTrace: true });
+  element("start").click();
+  await settle();
+  send(flip);
+  expect(message()).toMatch(/passed/);
+  send(after);
+  element("save").click();
+  await settle();
+
+  expect(JSON.parse(writeText.mock.calls[0]![0])).toEqual([...flip, ...after]);
   vi.unstubAllGlobals();
 });
