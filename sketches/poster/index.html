@@ -98,12 +98,13 @@ function drawGraph(w, h, top, t) {
 
 // drawn runs 0 to 1 along the tick, short leg first.
 function drawTick(w, h, top, drawn) {
+  // The stroke scales with the tick, so its point never leaves the canvas on a short screen.
   const s = Math.min(w * 0.92, (h - top) * 0.98), x = (w - s) / 2, y = top + (h - top - s) / 2 + 6;
   const [a, b, c] = [[0.12, 0.54], [0.4, 0.82], [0.9, 0.2]].map(([u, v]) => [x + u * s, y + v * s]);
   const first = Math.hypot(b[0] - a[0], b[1] - a[1]), second = Math.hypot(c[0] - b[0], c[1] - b[1]);
   const along = (p, q, f) => [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f];
   const length = drawn * (first + second);
-  stroke(length <= first ? [a, along(a, b, length / first)] : [a, b, along(b, c, (length - first) / second)], 66, "miter");
+  stroke(length <= first ? [a, along(a, b, length / first)] : [a, b, along(b, c, (length - first) / second)], s * 0.201, "miter");
 }
 
 let state, start = 0;
