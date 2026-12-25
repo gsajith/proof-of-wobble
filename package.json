@@ -1,6 +1,7 @@
 {
   "name": "proof-of-wobble",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "prepare": "husky",

@@ -75,3 +75,7 @@ The tests replay traces through the rules and the page. Some of them open Google
 | `&skip=<seconds>` | With `?replay`, plays that much of the trace at once. |
 
 `?tune` and `?trace` work on the live page too. The production build leaves `?replay` out.
+
+## Licence
+
+The code is MIT licensed, see [LICENSE](LICENSE).
