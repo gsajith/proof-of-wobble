@@ -1,8 +1,7 @@
+import { clamp, easeInOut, mix } from "./ease";
 import { createEmboss, fleckTile } from "./emboss";
-import { mix } from "./line";
 import type { Reading, Trace } from "./motion";
 import { look } from "./print-settings";
-import { clamp, easeInOut } from "./signal-graph";
 import { followTilt } from "./tilt";
 
 /** The card's edge is this many copies of it, one behind the other. */

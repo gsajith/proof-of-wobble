@@ -1,11 +1,9 @@
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test } from "vitest";
 import html from "../index.html?raw";
 import { limits } from "./flip-detector";
 import { look, tunableLook } from "./print-settings";
-import type { SignalGraph } from "./signal-graph";
 import { showTunePanel } from "./tune";
 
-const graph = { show() {}, add() {}, setSmooth: vi.fn() } satisfies SignalGraph;
 const defaults = { ...limits };
 const input = (name: string) => document.querySelector<HTMLInputElement>(`#tune [name="${name}"]`)!;
 
@@ -13,7 +11,7 @@ function open(query: string) {
   Object.assign(limits, defaults);
   history.replaceState(null, "", `/${query}`);
   document.body.innerHTML = new DOMParser().parseFromString(html, "text/html").body.innerHTML;
-  showTunePanel(graph);
+  showTunePanel(tunableLook);
 }
 beforeEach(() => open("?tune"));
 
@@ -31,12 +29,9 @@ test("changes apply at once and survive a reload through the URL", () => {
   // Not on every step of a drag, which WebKit refuses.
   expect(location.search).toBe("?tune");
   for (const name of ["countdown", "pause"]) input(name).dispatchEvent(new Event("change"));
-  input("line").click();
-  expect(graph.setSmooth).toHaveBeenLastCalledWith(true);
 
   open(location.search);
   expect(limits).toMatchObject({ flipMs: 8000, passPauseMs: 400 });
-  expect(input("line").checked).toBe(true);
 });
 
 test("a link's numbers stay within the sliders, and anything else is the default", () => {
@@ -46,15 +41,15 @@ test("a link's numbers stay within the sliders, and anything else is the default
   expect(limits).toEqual(defaults);
 });
 
-test("with ?print every setting of the look applies at once and survives a reload", () => {
+test("every setting of the look applies at once and survives a reload", () => {
   const defaultLook = { ...look };
-  const openPrint = (query: string) => {
+  const openLook = (query: string) => {
     Object.assign(look, defaultLook);
     history.replaceState(null, "", `/${query}`);
     document.body.innerHTML = new DOMParser().parseFromString(html, "text/html").body.innerHTML;
-    showTunePanel(graph, tunableLook);
+    showTunePanel(tunableLook);
   };
-  openPrint("?print&tune");
+  openLook("?tune");
   expect(look).toEqual(defaultLook);
   for (const { name } of tunableLook.sliders) {
     input(name).value = input(name).max;
@@ -70,9 +65,9 @@ test("with ?print every setting of the look applies at once and survives a reloa
   const changed = { ...look };
   for (const key of Object.keys(look) as (keyof typeof look)[]) expect([key, look[key]]).not.toEqual([key, defaultLook[key]]);
 
-  openPrint(location.search);
+  openLook(location.search);
   expect(look).toEqual(changed);
-  openPrint("?print&tune&finish=glitter");
+  openLook("?tune&finish=glitter");
   expect(look.finish).toBe(defaultLook.finish);
   Object.assign(look, defaultLook);
 });

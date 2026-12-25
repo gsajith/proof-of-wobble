@@ -153,6 +153,15 @@ export const flips = {
 
 /** Flips that end with the phone held tilted, for the card. */
 export const tilts = {
+  // The hand stops short of level, as to read the screen, and holds it there from then on.
+  "flip-then-hold": synthesize([
+    lie(1000),
+    lift,
+    { ms: 600, turn: overLongEdge },
+    { ms: 250 },
+    { ms: 600, turn: back(add(overLongEdge, { x: 0, y: -30, z: 0 })) },
+    { ms: 9000 },
+  ]),
   "flip-then-right": flipThenHold({ x: 0, y: 30, z: 0 }),
   "flip-then-left": flipThenHold({ x: 0, y: -30, z: 0 }),
   "flip-then-back": flipThenHold({ x: 30, y: 0, z: 0 }),

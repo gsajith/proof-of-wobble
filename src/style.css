@@ -81,17 +81,6 @@ canvas {
 #action {
   position: relative;
 }
-/* The button's bottom edge. The page sets --left, from 1 down to 0. */
-#countdown {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 8px;
-  background: var(--ink);
-  transform: scaleX(var(--left, 1));
-  transform-origin: left;
-}
 /* Fills the button, so every tap lands on it. It keeps its native look, or it doesn't tick. */
 #haptic {
   position: absolute;

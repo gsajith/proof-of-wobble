@@ -1,15 +1,18 @@
 import { followAttitude, LYING, squared, type Attitude } from "./attitude";
 import type { Card } from "./card";
 import { screenSide } from "./flip-detector";
-import { drawPaths, mix, type Place } from "./line";
+import { clamp, easeInOut, easeWithWobble, mix } from "./ease";
+import { drawLine, type Place } from "./line";
 import type { Reading, Trace } from "./motion";
 import { drawPhone } from "./phone-drawing";
 import { look } from "./print-settings";
-import { clamp, easeInOut, easeWithWobble, INK, isResult, type Line, type SignalGraph } from "./signal-graph";
+import { isResult, type Line, type SignalGraph } from "./signal-graph";
 import { add, scale } from "./vector";
 import { drawTurnedWord, drawWordIn, whenWordFontLoads } from "./word";
 import { followWordTurn } from "./word-turn";
 
+/** As in style.css. */
+const INK = "#140A06";
 const PAPER = "#ff5226";
 const GRAVITY = 9.81;
 /** The word's share of the canvas. The print has the rest. */
@@ -149,7 +152,7 @@ export function createPrint(canvas: HTMLCanvasElement, card: Card): SignalGraph 
           path.push(place(stop));
           // A closed ring runs on over its start. Two ends that only touch show a hairline.
           if (closed === 1 && stop === 1) path.push(place(1.004));
-          drawPaths(ctx, [path], width, true);
+          drawLine(ctx, path, width);
         }
         from = Math.max(from, to + 2 * half);
       }
@@ -219,8 +222,10 @@ export function createPrint(canvas: HTMLCanvasElement, card: Card): SignalGraph 
     const top = height * WORD_SHARE;
     // On the card the outermost ring ends at the margin, as the words do.
     const inside = (width - 2 * card.margin()) / (1 + look.stroke / 330);
-    const radius = Math.min(mix(width * 0.92, inside, card.opened()), (height - top) * 0.93) / 2;
     const middle: Place = [width / 2, (height + top) / 2 + 5];
+    // On a very short canvas the outermost ring would run off the bottom edge.
+    const fits = (height - middle[1] - 1) / (1 + look.stroke / 330);
+    const radius = Math.min(mix(width * 0.92, inside, card.opened()) / 2, (height - top) * 0.465, fits);
     const result = isResult(line) ? Math.min(1, (now - resultAt) / RESULT_MS) : 0;
     const closed = line === "check" ? (calm ? 1 : easeInOut(Math.min(1, result / 0.6))) : 0;
 
@@ -343,7 +348,5 @@ export function createPrint(canvas: HTMLCanvasElement, card: Card): SignalGraph 
       print.steps[step] = scale(sum, 1 / sum.count);
       redraw();
     },
-    // The ridges are always smooth.
-    setSmooth() {},
   };
 }

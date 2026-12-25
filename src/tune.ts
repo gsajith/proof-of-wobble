@@ -1,5 +1,4 @@
 import { limits } from "./flip-detector";
-import type { SignalGraph } from "./signal-graph";
 
 /** A slider for one number in `values`. `per` turns the slider's unit into the number's. */
 interface Slider<Values> {
@@ -32,11 +31,10 @@ const times: Tunable<typeof limits> = {
 };
 
 /**
- * Hidden aid: opening the page with ?tune adds controls for the countdown, the pause before a pass
- * and the line, or for the settings of `look` in place of the line. They apply at once, and the URL
- * keeps them, so a link carries the settings.
+ * Hidden aid: opening the page with ?tune adds controls for the countdown, the pause before a pass and
+ * the settings of `look`. They apply at once, and the URL keeps them, so a link carries the settings.
  */
-export function showTunePanel<Look extends object>(graph: SignalGraph, look?: Tunable<Look>) {
+export function showTunePanel<Look extends object>(look: Tunable<Look>) {
   const params = new URLSearchParams(location.search);
   const panel = document.createElement("div");
   panel.id = "tune";
@@ -102,15 +100,5 @@ export function showTunePanel<Look extends object>(graph: SignalGraph, look?: Tu
   }
 
   addControls(times);
-  if (look) {
-    addControls(look);
-    return;
-  }
-
-  const { input: smooth } = control("Smooth line", "line", "checkbox");
-  smooth.checked = params.get("line") === "smooth";
-  smooth.addEventListener("change", () => {
-    graph.setSmooth(smooth.checked);
-    keep("line", smooth.checked ? "smooth" : "raw");
-  });
+  addControls(look);
 }

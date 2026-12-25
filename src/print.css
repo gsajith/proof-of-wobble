@@ -1,4 +1,4 @@
-/* The page behind ?print: a card that fills the screen until a pass, with the button in front of it. */
+/* The page is a card that fills the screen until a pass, with the button in front of it. */
 .print {
   /* What the button takes at the bottom of the screen. */
   --button-room: calc(80px + max(20px, env(safe-area-inset-bottom)));
@@ -6,9 +6,6 @@
 .print main {
   position: relative;
   padding: 0;
-}
-.print #countdown {
-  display: none;
 }
 #card {
   position: absolute;

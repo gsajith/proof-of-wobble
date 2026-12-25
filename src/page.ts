@@ -6,7 +6,7 @@ import type { Line, SignalGraph } from "./signal-graph";
 /** How long to wait for the first reading before deciding there are no motion sensors. */
 const FIRST_READING_TIMEOUT_MS = 3000;
 
-/** Decided, but not shown yet. The page stays as it is, without the countdown. */
+/** Decided, but not shown yet. The page stays as it is. */
 type Undisclosed = "flipped" | "too late";
 type PageState = "ready" | "asking" | "refused" | "unsupported" | Exclude<FlipProgress, Undisclosed>;
 
@@ -109,7 +109,6 @@ export function startPage(
   const element = (id: string) => document.getElementById(id)!;
   const button = element("button");
   const action = element("action");
-  const countdown = element("countdown");
   const save = element("save");
   const saveResult = element("save-result");
 
@@ -143,7 +142,6 @@ export function startPage(
     write("button", screen.button ?? "");
     action.hidden = !screen.button;
     button.classList.toggle("quiet", underWay(next));
-    countdown.hidden = !underWay(next);
     const hasTrace = screen.line === "signal" || next === "passed" || next === "failed";
     save.hidden = !canSaveTrace || !hasTrace;
     if (!hasTrace) saveResult.textContent = "";
@@ -177,18 +175,17 @@ export function startPage(
     });
   }
 
-  /** Drains the bar from now until the time is up, at one pace whatever the phone does. */
+  /** Runs the sweep from now until the time is up, at one pace whatever the phone does. */
   function countDown(ended: AbortSignal) {
     const start = performance.now();
-    const drain = () => {
+    const run = () => {
       if (ended.aborted) return;
-      const left = Math.max(0, 1 - (performance.now() - start) / limits.flipMs);
-      countdown.style.setProperty("--left", String(left));
-      graph.sweep?.(1 - left);
-      if (left > 0) requestAnimationFrame(drain);
+      const gone = Math.min(1, (performance.now() - start) / limits.flipMs);
+      graph.sweep(gone);
+      if (gone < 1) requestAnimationFrame(run);
       else timeUp();
     };
-    drain();
+    run();
   }
 
   function watch(source: MotionSource, ended: AbortSignal) {
@@ -204,8 +201,7 @@ export function startPage(
       if (next !== progress) {
         // A pass is shown a moment after the flip is done.
         if (next === "flipped" || (next === "passed" && progress !== "flipped")) flippedAt = performance.now();
-        if (next === "flipped" || next === "too late") countdown.hidden = true;
-        else show(next);
+        if (next !== "flipped" && next !== "too late") show(next);
         // The resting start is done, or the flip is.
         if ((progress === "waiting for rest" && next === "watching") || next === "passed") tick();
       }

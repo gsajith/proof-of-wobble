@@ -5,12 +5,12 @@ import { tunableLook } from "./print-settings";
 import type { SignalGraph } from "./signal-graph";
 import { showTunePanel } from "./tune";
 
-/** Sets the page up for ?print, and answers what draws on it. */
+/** Sets the page up as the print and the card, and answers what draws on it. */
 export function openPrintPage({ tune }: { tune: boolean }): SignalGraph {
   const card = createCard();
   const print = createPrint(document.querySelector("canvas")!, card);
   if (tune) {
-    showTunePanel(print, tunableLook);
+    showTunePanel(tunableLook);
     const panel = document.getElementById("tune")!;
     panel.addEventListener("input", print.redraw);
     const again = Object.assign(document.createElement("button"), { type: "button", textContent: "Zoom again" });

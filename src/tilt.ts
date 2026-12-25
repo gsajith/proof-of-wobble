@@ -1,5 +1,5 @@
+import { clamp, easeInOut } from "./ease";
 import type { Axes, Reading } from "./motion";
-import { clamp, easeInOut } from "./signal-graph";
 import { add, afterTurn, length, scale } from "./vector";
 
 const FRONT: Axes = { x: 0, y: 0, z: 1 };
