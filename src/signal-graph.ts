@@ -97,7 +97,17 @@ export function createSignalGraph(canvas: HTMLCanvasElement): SignalGraph {
       const from = Math.max(started, last - WINDOW_MS);
       const x = (time: number) => ((time - from) / WINDOW_MS) * width;
       ctx.moveTo(-LINE_WIDTH, y(signal[0]!.height));
-      for (const point of signal) ctx.lineTo(x(point.time), y(point.height));
+      const points = signal.map((point) => [x(point.time), y(point.height)] as const);
+      const [headX, headY] = points.pop()!;
+      // The line's end is cut square to its last piece. Next to such a thick line the readings sit
+      // close together, so that piece has to be half the line's width long or the end looks bitten.
+      while (points.length > 0) {
+        const [pointX, pointY] = points.at(-1)!;
+        if (Math.hypot(headX - pointX, headY - pointY) >= LINE_WIDTH / 2) break;
+        points.pop();
+      }
+      for (const point of points) ctx.lineTo(...point);
+      ctx.lineTo(headX, headY);
     } else {
       ctx.moveTo(0, y(1));
       if (line === "broken") {

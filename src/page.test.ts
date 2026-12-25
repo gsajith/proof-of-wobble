@@ -95,19 +95,19 @@ test("refusing access explains how to allow it and leaves a way to try again", a
   expect(drawn.line).not.toBe("signal");
 });
 
-test("a browser without motion events is sent to an iPhone, with no Start button", () => {
+test("a browser without motion events is sent to a phone, with no Start button", () => {
   open(undefined);
-  expect(message()).toMatch(/iPhone/);
+  expect(message()).toMatch(/on a phone/);
   expect(button()).toBeUndefined();
 });
 
-test("a browser that sends no readings is sent to an iPhone", async () => {
+test("a browser that sends no readings is sent to a phone", async () => {
   const source = replay([]);
   open(source);
   element("button").click();
   await vi.advanceTimersByTimeAsync(3000);
 
-  expect(message()).toMatch(/iPhone/);
+  expect(message()).toMatch(/on a phone/);
   expect(button()).toBeUndefined();
   expect(source.stop).toHaveBeenCalled();
 });

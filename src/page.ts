@@ -43,10 +43,10 @@ const screens: Record<PageState, Screen> = {
     button: "Try again",
   },
   unsupported: {
-    word: "IPHONE",
+    word: "PHONE",
     line: "broken",
-    title: "This needs an iPhone",
-    instruction: "No motion sensors found. Open this page on an iPhone. Already on one? Reload the page.",
+    title: "This needs a phone",
+    instruction: "No motion sensors found. Open this page on a phone. Already on one? Reload the page.",
   },
   "waiting for rest": {
     word: "FLAT",
