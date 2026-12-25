@@ -55,7 +55,7 @@ A web page for iPhone. It asks the person to lay the phone on a flat surface and
 - Starting values are chosen from synthetic traces, then tuned on Gautham's own flips and one or two fake attempts. They live together in one place.
 - Trace saving is a hidden aid reached with a URL parameter. The trace leaves the phone only if Gautham shares it himself.
 - A development-only URL parameter replays a trace, so the graph and checkmark can be reached in one action on a desktop. It is absent from the production build, where only real sensor readings can pass.
-- The look follows the direction Gautham picks (ADR 0004). Until then, screens use unstyled elements.
+- The look follows the direction Gautham picked, the poster in `sketches/poster/` (ADR 0004). It is the reference for the signal graph and the checkmark. Its signal is simulated, and the build leaves it out.
 
 ## Testing decisions
 
