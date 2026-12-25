@@ -1,4 +1,3 @@
-import fontUrl from "./fonts/big-shoulders.woff2";
 import { screenSide } from "./flip-detector";
 import {
   between,
@@ -13,9 +12,9 @@ import {
 } from "./line";
 import type { Axes, Reading } from "./motion";
 import { add, dot, length, scale } from "./vector";
+import { drawWordIn, whenWordFontLoads } from "./word";
 
-const INK = "#140A06";
-const FACE = '900 200px "Big Shoulders"';
+export const INK = "#140A06";
 const GRAVITY = 9.81;
 /** How much of the signal fits between the left edge and the head. */
 const WINDOW_MS = 5700;
@@ -54,7 +53,7 @@ const WORD_MS = 170;
  */
 export type Line = "ground" | "broken" | "signal" | "check" | "cross";
 
-const isResult = (line: Line) => line === "check" || line === "cross";
+export const isResult = (line: Line) => line === "check" || line === "cross";
 
 /** The poster: a big word, and the signal graph under it. */
 export interface SignalGraph {
@@ -62,6 +61,8 @@ export interface SignalGraph {
   show(word: string, line: Line): void;
   /** Draws one more reading at the end of the signal. */
   add(reading: Reading): void;
+  /** Hears the share of the countdown that has gone, many times a second. */
+  sweep?(gone: number): void;
   /** Switches between a smooth line and one with a point for every reading. */
   setSmooth(smooth: boolean): void;
 }
@@ -71,10 +72,10 @@ interface Point {
   height: number;
 }
 
-const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
-const easeInOut = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - 4 * (1 - t) ** 3);
+export const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
+export const easeInOut = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - 4 * (1 - t) ** 3);
 /** Goes slightly past the end and settles back. */
-const easeWithWobble = (t: number) => {
+export const easeWithWobble = (t: number) => {
   const eased = easeInOut(Math.min(1, t / 0.72));
   return eased + (t > 0.5 ? 0.035 * Math.sin(((t - 0.5) / 0.5) * Math.PI * 2) * (1 - t) * 2 : 0);
 };
@@ -163,16 +164,9 @@ export function createSignalGraph(canvas: HTMLCanvasElement, { smooth = false } 
     const turn = calm ? 1 : mix(from?.turn ?? 1, wordTurn(), t) * open;
     // WebKit remembers a word first drawn at no opacity as blank, and keeps drawing it blank.
     if (calm && open === 0) return;
-    ctx.font = FACE;
-    const box = ctx.measureText(shownWord);
-    const wide = box.actualBoundingBoxLeft + box.actualBoundingBoxRight;
-    const tall = box.actualBoundingBoxAscent;
     ctx.save();
     if (calm) ctx.globalAlpha = open;
-    ctx.translate(width / 2, boxHeight / 2);
-    // On edge the word is a thin bar, never nothing.
-    ctx.scale((width - 40) / wide, (boxHeight / tall) * (Math.abs(turn) < 0.03 ? 0.03 : turn));
-    ctx.fillText(shownWord, box.actualBoundingBoxLeft - wide / 2, tall / 2);
+    drawWordIn(ctx, shownWord, { x: width / 2, y: boxHeight / 2, width: width - 40, height: boxHeight, turn });
     ctx.restore();
   }
 
@@ -273,10 +267,7 @@ export function createSignalGraph(canvas: HTMLCanvasElement, { smooth = false } 
   }
 
   new ResizeObserver(redraw).observe(canvas);
-  // The word waits for its font and is never drawn in another. Waiting for the font file itself is
-  // the only sure way: WebKit's document.fonts.load() can answer before the font has arrived.
-  void new FontFace("Big Shoulders", `url(${fontUrl})`, { weight: "400 900" }).load().then((font) => {
-    document.fonts.add(font);
+  whenWordFontLoads(() => {
     fontReady = true;
     redraw();
   });

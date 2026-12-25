@@ -179,6 +179,7 @@ export function startPage(
       if (ended.aborted) return;
       const left = Math.max(0, 1 - (performance.now() - start) / limits.flipMs);
       countdown.style.setProperty("--left", String(left));
+      graph.sweep?.(1 - left);
       if (left > 0) requestAnimationFrame(drain);
       else timeUp();
     };

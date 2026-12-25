@@ -4,9 +4,16 @@ import { createSignalGraph } from "./signal-graph";
 import { showTunePanel } from "./tune";
 
 const params = new URLSearchParams(location.search);
-// For comparing the two on a phone: ?line=smooth draws the signal as a curve through averages.
-const graph = createSignalGraph(document.querySelector("canvas")!, { smooth: params.get("line") === "smooth" });
-if (params.has("tune")) showTunePanel(graph);
+const tune = params.has("tune");
+/** The live look. For comparing two lines on a phone, ?line=smooth draws a curve through averages. */
+function poster() {
+  const graph = createSignalGraph(document.querySelector("canvas")!, { smooth: params.get("line") === "smooth" });
+  if (tune) showTunePanel(graph);
+  return graph;
+}
+// ?print is the look that may replace it: the signal as a print, and a card after a pass.
+const print = params.has("print");
+const graph = print ? (await import("./print-page")).openPrintPage({ tune }) : poster();
 // Hidden aid: opening the page with ?trace adds a Save trace button.
 const options = { canSaveTrace: params.has("trace") };
 
@@ -17,7 +24,9 @@ const options = { canSaveTrace: params.has("trace") };
 const replayed = import.meta.env.MODE !== "production" ? params.get("replay") : null;
 if (replayed) {
   const { replay } = await import("./replay");
-  startPage(replay(replayed, Number(params.get("skip")) * 1000), graph, options);
+  // The card is there to be tilted, so after the trace the phone's own sensors take over.
+  const then = print && hasMotionEvents() ? phoneMotion : undefined;
+  startPage(replay(replayed, Number(params.get("skip")) * 1000, then), graph, options);
   if (!params.has("tap")) document.getElementById("button")!.click();
 } else {
   startPage(hasMotionEvents() ? phoneMotion : undefined, graph, options);

@@ -12,6 +12,7 @@ mkdirSync(out, { recursive: true });
 const FRAME_MS = 1000 / 30;
 const browser = await webkit.launch();
 const run = (name) => `?replay=${name}&tap`;
+const print = (name) => `?print&replay=${name}&tap`;
 
 /** Opens the page with its clock stopped. Its time then moves only through `step`. */
 async function open(query, { width = 390, height = 664, motion = "no-preference", access } = {}) {
@@ -59,6 +60,18 @@ const states = {
   "9-unsupported": ["", 4500, { access: "granted" }],
   "reduced-motion-halfway": [run("long-edge"), 1950, { motion: "reduce" }],
   "reduced-motion-passed": [run("long-edge"), 6500, { motion: "reduce" }],
+  "print-1-ready": ["?print", 0],
+  "print-2-lifted": [print("flip-then-tilt"), 1500],
+  "print-3-turning": [print("flip-then-tilt"), 1850],
+  "print-4-upside-down": [print("flip-then-tilt"), 2250],
+  "print-5-half-time": [print("wobbly-no-flip"), 8500],
+  "print-6-passed": [print("flip-then-tilt"), 5000],
+  "print-7-zooming": [print("flip-then-tilt"), 5800],
+  "print-8-card": [print("flip-then-tilt"), 7300],
+  "print-9-card-tilted": [print("flip-then-tilt"), 8300],
+  "print-10-card-tilted-back": [print("flip-then-tilt"), 9900],
+  "print-11-failed": [print("wobbly-no-flip"), 16_500],
+  "print-reduced-motion-card": [print("flip-then-tilt"), 7300, { motion: "reduce" }],
 };
 /** Each film: the page, when after the tap it begins and how long it runs. */
 const films = {
@@ -70,6 +83,8 @@ const films = {
   fail: [run("no-flip"), 14_600, 2200],
   "fail-from-wobbles": [run("wobbly-no-flip"), 13_500, 4000],
   refused: ["", 0, 1400, { access: "denied" }],
+  "print-pass": [print("flip-then-tilt"), 0, 12_500],
+  "print-fail": [print("wobbly-no-flip"), 12_500, 4000],
   "pass-reduced-motion": [run("long-edge"), 2600, 3500, { motion: "reduce" }],
 };
 

@@ -116,6 +116,23 @@ export const flips = {
     ...turnedOver(overLongEdge),
     ...turnedOver(back(overLongEdge)),
   ]),
+  // Then the phone tilts about in the hand, which the card answers.
+  "flip-then-tilt": synthesize([
+    lie(1000),
+    lift,
+    { ms: 600, turn: overLongEdge },
+    { ms: 250 },
+    { ms: 600, turn: back(overLongEdge) },
+    { ms: 4500 },
+    { ms: 700, turn: { x: 0, y: -28, z: 0 } },
+    { ms: 500 },
+    { ms: 1000, turn: { x: 0, y: 56, z: 0 } },
+    { ms: 500 },
+    { ms: 900, turn: { x: 30, y: -28, z: 0 } },
+    { ms: 500 },
+    { ms: 1000, turn: { x: -30, y: 0, z: 0 } },
+    { ms: 1500 },
+  ]),
   "partial-then-full": synthesize([lie(1000), ...partialFlip, ...turnAndBack(overLongEdge, 600, 250)]),
 };
 
