@@ -1,0 +1,39 @@
+@font-face { font-family: "Public Sans"; src: url(fonts/public-sans.woff2); font-weight: 400 800; }
+@font-face { font-family: Shrikhand; src: url(fonts/shrikhand.woff2); }
+@font-face { font-family: Figtree; src: url(fonts/figtree.woff2); font-weight: 400 800; }
+@font-face { font-family: B612; src: url(fonts/b612.woff2); font-weight: 400; }
+@font-face { font-family: B612; src: url(fonts/b612-bold.woff2); font-weight: 700; }
+@font-face { font-family: "Big Shoulders"; src: url(fonts/big-shoulders.woff2); font-weight: 400 900; }
+@font-face { font-family: "Barlow Condensed"; src: url(fonts/barlow-cond.woff2); font-weight: 600; }
+@font-face { font-family: Barlow; src: url(fonts/barlow.woff2); font-weight: 500; }
+@font-face { font-family: "Zilla Slab"; src: url(fonts/zilla.woff2); font-weight: 500; }
+@font-face { font-family: "Zilla Slab"; src: url(fonts/zilla-bold.woff2); font-weight: 700; }
+@font-face { font-family: Unbounded; src: url(fonts/unbounded.woff2); font-weight: 400 800; }
+@font-face { font-family: Bricolage; src: url(fonts/bricolage.woff2); font-weight: 400 800; }
+
+* { box-sizing: border-box; margin: 0; }
+html { background: var(--bg); -webkit-text-size-adjust: 100%; }
+body {
+  height: 100dvh; max-width: 480px; margin: 0 auto; overflow: hidden; position: relative;
+  display: flex; flex-direction: column;
+  padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+  background: var(--bg); color: var(--ink);
+  font: 500 17px/1.4 var(--body), sans-serif;
+  -webkit-user-select: none; user-select: none;
+}
+h1 {
+  font: var(--weight) calc(var(--h, 38px) * var(--scale))/1.08 var(--display), sans-serif;
+  letter-spacing: var(--tracking); text-wrap: balance;
+}
+#sub { margin-top: 8px; text-wrap: pretty; min-height: 2.8em; }
+#stage { flex: 1; min-height: 0; position: relative; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+button {
+  appearance: none; border: 0; cursor: pointer; width: 100%; min-height: 58px; padding: 12px 20px;
+  font: 700 20px/1.2 var(--body), sans-serif; border-radius: var(--r, 12px);
+  background: var(--btn); color: var(--btnInk); touch-action: manipulation;
+}
+button:active { filter: brightness(.88); }
+button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+/* While an attempt runs, the only control is the way out, so it steps back. */
+[data-state="go"] button, [data-state="flip"] button { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }

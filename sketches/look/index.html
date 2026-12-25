@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flip check looks</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+:root { --bg: #f3f4f5; --ink: #15181b; --btn: #15181b; --btnInk: #fff; --body: "Public Sans"; }
+body { height: auto; max-width: 1240px; overflow: visible; display: block; padding: 24px 20px 48px; user-select: auto; -webkit-user-select: auto; }
+h1, h2 { font: 700 28px/1.2 "Public Sans", sans-serif; }
+h2 { font-size: 22px; margin: 44px 0 12px; }
+.grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 28px 16px; margin-top: 20px; list-style: none; padding: 0; }
+.grid a { color: inherit; font-weight: 700; text-underline-offset: 3px; }
+.grid p { font-size: 15px; margin-top: 2px; }
+.shot { display: block; aspect-ratio: 390 / 664; border-radius: 16px; overflow: hidden; margin-bottom: 10px; container-type: inline-size; }
+.shot iframe { width: 390px; height: 664px; border: 0; transform-origin: 0 0; pointer-events: none; }
+@media (min-width: 700px) { .grid { grid-template-columns: repeat(4, 1fr); } }
+form { display: flex; flex-wrap: wrap; gap: 14px; }
+label { font-weight: 700; font-size: 15px; flex: 1 1 200px; }
+select { display: block; width: 100%; min-height: 46px; margin-top: 4px; padding: 0 10px; font: 500 17px "Public Sans", sans-serif; color: var(--ink); background: #fff; border: 2px solid var(--ink); border-radius: 8px; }
+.mix { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 20px; }
+.mix .shot { width: 260px; }
+#open { font-weight: 700; color: inherit; }
+</style>
+</head>
+<body>
+<h1>Flip check looks</h1>
+<ul class="grid" id="grid"></ul>
+<h2>Mix your own</h2>
+<form id="form">
+  <label>Layout <select name="layout"></select></label>
+  <label>Colour <select name="colour"></select></label>
+  <label>Type <select name="type"></select></label>
+</form>
+<p style="margin-top:14px"><a id="open">Play this mix</a></p>
+<div class="mix" id="mix"></div>
+<script src="tokens.js"></script>
+<script>
+const LOOKS = [
+  ["checkbox", "1-checkbox.html", "Giant checkbox", "The captcha checkbox fills the phone and your flip draws the tick."],
+  ["pancake", "2-pancake.html", "Pancake", "Diner breakfast. The signal is poured in syrup behind a butter pat."],
+  ["recorder", "3-recorder.html", "Chart recorder", "Lab paper feeds past a red pen, then gets a blue tick."],
+  ["poster", "4-poster.html", "Poster", "One huge word turns over with the phone above one thick line."],
+  ["flaps", "5-split-flap.html", "Split-flap board", "A departures board whose tiles flip into the graph and the tick."],
+  ["passport", "6-passport.html", "Passport", "The signal prints as banknote linework and gets stamped."],
+  ["tank", "7-tank.html", "Tank", "The phone floats on water and its surface is the graph."],
+  ["print", "8-flipprint.html", "Flipprint", "Your flip bends the ridges of a fingerprint."],
+];
+const shot = (src, title) => `<span class="shot"><iframe src="${src}" title="${title}" tabindex="-1"></iframe></span>`;
+const fit = () => document.querySelectorAll(".shot").forEach((s) => (s.firstChild.style.transform = `scale(${s.clientWidth / 390})`));
+grid.innerHTML = LOOKS.map(([, file, name, line]) => `<li>${shot(file + "?state=flip", name)}<a href="${file}">${name}</a><p>${line}</p></li>`).join("");
+for (const select of form.querySelectorAll("select")) select.innerHTML = LOOKS.map(([key, , name]) => `<option value="${key}">${name}</option>`).join("");
+function update() {
+  const q = `colour=${form.colour.value}&type=${form.type.value}`, file = LOOKS.find(([key]) => key === form.layout.value)[1];
+  open_.href = `${file}?${q}`;
+  mix.innerHTML = ["ready", "go", "flip", "pass"].map((s) => shot(`${file}?${q}&state=${s}`, s)).join("");
+  fit();
+}
+const open_ = document.getElementById("open");
+form.addEventListener("change", update); addEventListener("resize", fit);
+update();
+</script>
+</body>
+</html>

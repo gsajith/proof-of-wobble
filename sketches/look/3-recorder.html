@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>Chart recorder - flip check look</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+/* Lab paper. Time runs down the page, the paper feeds up, the pen signs it off. */
+:root { --r: 4px; --h: 34px; }
+#stage { margin: 14px 0 18px; }
+</style>
+</head>
+<body>
+<div id="words" aria-live="polite"><h1 id="title"></h1><p id="sub"></p></div>
+<div id="stage"></div>
+<button id="btn" type="button"></button>
+<script src="tokens.js"></script>
+<script src="kit.js"></script>
+<script>
+Kit.run({
+  layout: "recorder",
+  copy: {
+    ready: ["Lay the phone flat", "Press Start. Then flip it over and back, once."],
+    go: ["Recording", "Pick it up, turn the screen to the floor, then turn it back."],
+    flip: ["Recording", "Screen to the floor, then back up."],
+    pass: ["Human", "One full flip, on paper."],
+  },
+  draw(ctx, { w, h, t, k, state }) {
+    const { C, mix } = Kit, faint = mix(C.panel, C.panelInk, 0.13), strong = mix(C.panel, C.panelInk, 0.26);
+    const penY = h - 62, speed = (penY - 26) / Kit.END, L = 26, W = w - 52;
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.clip();
+    ctx.fillStyle = C.panel; ctx.fillRect(0, 0, w, h);
+    // Grid and sprocket holes move with the paper.
+    const feed = -(t * speed) % 80;
+    for (let i = 0; i <= 20; i++) { ctx.fillStyle = i % 5 ? faint : strong; ctx.fillRect(L + (i * W) / 20 - 0.5, 0, 1, h); }
+    for (let y = feed - 80, i = 0; y < h + 80; y += 16, i++) { ctx.fillStyle = i % 5 ? faint : strong; ctx.fillRect(L, y, W, 1); }
+    for (let y = feed - 80; y < h + 80; y += 26.667) for (const x of [12, w - 12]) { ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.fillStyle = C.bg; ctx.fill(); }
+
+    const zx = (z) => L + W * (0.36 - z * 0.25), yAt = (s) => penY - (t - s) * speed;
+    const trace = (fn, width, colour) => {
+      const n = Math.max(2, Math.round(t * 60));
+      Kit.line(ctx, Array.from({ length: n + 1 }, (_, i) => { const s = (i / n) * t; return [fn(Kit.signal(s)), yAt(s)]; }), width, colour);
+    };
+    ctx.font = `400 14px "${Kit.type.body}"`; ctx.fillStyle = C.panelInk; ctx.textBaseline = "middle";
+    if (state === "ready") {
+      Kit.phone(ctx, w / 2, penY * 0.5, Math.min(w * 0.62, h * 0.55), 0, { body: C.panelInk, screen: mix(C.panel, C.panelInk, 0.2), back: C.panelInk });
+    } else {
+      trace((s) => L + W * (0.76 + s.x * 0.075), 2.5, mix(C.panelInk, C.panel, 0.25));
+      trace((s) => L + W * (0.92 + s.y * 0.12), 2.5, mix(C.panelInk, C.panel, 0.25));
+      trace((s) => zx(s.z), 6, C.sig);
+      for (const [s, x, note] of [[0.7, zx(1) + 14, "flat"], [3.35, L + 10, "upside down"], [5.25, zx(1) + 14, "screen up"]])
+        if (t > s + 0.25 && !(k > 0 && s > 3 && s < 4)) { const y = yAt(s), tw = ctx.measureText(note).width; ctx.fillStyle = C.panel; ctx.fillRect(x - 4, y - 11, tw + 8, 22); ctx.fillStyle = C.panelInk; ctx.fillText(note, x, y); }
+    }
+    // The tick, in the operator's blue pen.
+    const s = Math.min(W * 0.94, h * 0.72);
+    Kit.tick(ctx, (w - s) / 2, (h - 40 - s) / 2, s, 26, C.ok, Kit.ease(k / 0.7));
+
+    // The recorder's own edge with the pen riding on it.
+    ctx.fillStyle = C.panelInk; ctx.fillRect(0, penY + 26, w, h - penY - 26);
+    const px = zx(Kit.signal(t).z);
+    ctx.beginPath(); ctx.moveTo(px, penY); ctx.lineTo(px - 11, penY + 26); ctx.lineTo(px + 11, penY + 26); ctx.fillStyle = C.sig; ctx.fill();
+    ctx.beginPath(); ctx.roundRect(px - 19, penY + 24, 38, 24, 4); ctx.fillStyle = C.sig; ctx.fill();
+    ctx.restore();
+  },
+});
+</script>
+</body>
+</html>

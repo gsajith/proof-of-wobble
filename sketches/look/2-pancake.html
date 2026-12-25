@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>Pancake - flip check look</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+/* Diner breakfast. Syrup is the signal, a butter pat is the pen. */
+:root { --r: 29px; --h: 46px; }
+#words { text-align: center; }
+#stage { margin: 4px -20px 12px; }
+</style>
+</head>
+<body>
+<div id="words" aria-live="polite"><h1 id="title"></h1><p id="sub"></p></div>
+<div id="stage"></div>
+<button id="btn" type="button"></button>
+<script src="tokens.js"></script>
+<script src="kit.js"></script>
+<script>
+Kit.run({
+  layout: "pancake",
+  copy: {
+    ready: ["Lay it flat", "Tap Start, then flip your phone like a pancake. Over and back."],
+    go: ["Flip it!", "Pick it up, screen to the floor, then back up."],
+    flip: ["Other side...", "Now bring it back, screen up."],
+    pass: ["You're golden", "And human."],
+  },
+  draw(ctx, { w, h, t, k, state }) {
+    const { C, mix } = Kit, cx = w / 2, cy = h / 2, R = Math.min(w / 2 - 26, h / 2 - 18);
+    const blob = (r, rough, dy = 0) => {
+      ctx.beginPath();
+      for (let i = 0; i <= 120; i++) {
+        const a = (i / 120) * Math.PI * 2, q = r + rough * (Math.sin(a * 3 + 1) + 0.6 * Math.sin(a * 5 + 2) + 0.4 * Math.sin(a * 8));
+        ctx.lineTo(cx + Math.cos(a) * q, cy + dy + Math.sin(a) * q);
+      }
+      ctx.closePath();
+    };
+    const disc = (r, colour, dy = 0) => { ctx.beginPath(); ctx.arc(cx, cy + dy, r, 0, 7); ctx.fillStyle = colour; ctx.fill(); };
+    // Plate, then two pancakes, seen from straight above.
+    ctx.save(); ctx.shadowColor = "rgb(40 20 10 / .28)"; ctx.shadowBlur = 22 * 2; ctx.shadowOffsetY = 20; disc(R + 14, "#ffffff"); ctx.restore();
+    disc(R + 2, mix("#ffffff", C.bg, 0.35)); disc(R - 1, "#ffffff");
+    ctx.save(); ctx.shadowColor = "rgb(40 20 10 / .4)"; ctx.shadowBlur = 18; ctx.shadowOffsetY = 9;
+    blob(R * 0.93, 1.6, 4); ctx.fillStyle = mix(C.panel, C.panelInk, 0.42); ctx.fill(); ctx.restore();
+    blob(R * 0.92, 1.6); ctx.fillStyle = mix(C.panel, "#ffffff", 0.38); ctx.fill();
+    blob(R * 0.88, 2);
+    const g = ctx.createRadialGradient(cx, cy, R * 0.2, cx, cy, R * 0.9);
+    g.addColorStop(0, C.panel); g.addColorStop(0.8, C.panel); g.addColorStop(1, mix(C.panel, C.panelInk, 0.2));
+    ctx.fillStyle = g; ctx.fill();
+
+    const pat = (x, y, a, size) => {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+      ctx.shadowColor = "rgb(50 20 0 / .4)"; ctx.shadowBlur = 8; ctx.shadowOffsetY = 4;
+      ctx.beginPath(); ctx.roundRect(-size / 2, -size / 2, size, size, size * 0.18); ctx.fillStyle = C.okInk; ctx.fill();
+      ctx.shadowColor = "transparent"; ctx.beginPath(); ctx.roundRect(-size / 2 + 5, -size / 2 + 5, size - 10, size * 0.28, 4); ctx.fillStyle = mix(C.okInk, "#ffffff", 0.6); ctx.fill();
+      ctx.restore();
+    };
+    const pour = (pts, width) => {
+      Kit.line(ctx, pts, width, C.sig);
+      Kit.line(ctx, pts.map(([x, y]) => [x - width * 0.12, y - width * 0.24]), width * 0.14, mix(C.sig, C.okInk, 0.45));
+    };
+    if (state === "ready") return pat(cx, cy, 0.2, R * 0.36);
+
+    const at = (s) => [cx + (s / Kit.END - 0.5) * R * 1.42, cy - Kit.signal(s).z * R * 0.36];
+    if (state !== "pass") {
+      const n = Math.max(2, Math.round(t * 24));
+      pour(Array.from({ length: n + 1 }, (_, i) => at((i / n) * t)), 20);
+      return pat(...at(t), Kit.angle(t) / 2 + 0.2, R * 0.27);
+    }
+    // The first line soaks in while the tick pours over it.
+    const s = R * 1.3, tx = cx - s * 0.51, ty = cy - s * 0.5, drawn = Kit.ease(k / 0.75);
+    ctx.globalAlpha = 1 - Kit.ease(k / 0.35);
+    if (ctx.globalAlpha > 0) pour(Array.from({ length: 101 }, (_, i) => at((i / 100) * Kit.END)), 20);
+    ctx.globalAlpha = 1;
+    pour(Kit.tickPoints(Math.max(0.01, drawn)).map(([u, v]) => [tx + u * s, ty + v * s]), 40);
+    const end = Kit.tickPoints(Math.max(0.01, drawn)).at(-1);
+    pat(tx + end[0] * s, ty + end[1] * s, 0.2 + drawn * 3, R * 0.27);
+  },
+});
+</script>
+</body>
+</html>

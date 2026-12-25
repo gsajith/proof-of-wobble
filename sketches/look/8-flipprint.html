@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>Flipprint - flip check look</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+/* Your flip as a fingerprint. Time runs clockwise and every ridge carries the signal. */
+:root { --r: 29px; --h: 36px; }
+#stage { margin: 14px -12px 18px; }
+</style>
+</head>
+<body>
+<div id="words" aria-live="polite"><h1 id="title"></h1><p id="sub"></p></div>
+<div id="stage"></div>
+<button id="btn" type="button"></button>
+<script src="tokens.js"></script>
+<script src="kit.js"></script>
+<script>
+Kit.run({
+  layout: "print",
+  copy: {
+    ready: ["Lay your phone flat", "Tap Start, then flip it over and back to leave a print."],
+    go: ["Leave your print", "Pick it up, turn the screen to the floor, then turn it back."],
+    flip: ["Leave your print", "Screen to the floor, then back up."],
+    pass: ["Human print", "This one is yours."],
+  },
+  draw(ctx, { w, h, t, k, state }) {
+    const { C, mix } = Kit, R = Math.min(w, h) / 2 - 6, cx = w / 2, cy = h / 2, RINGS = 8;
+    const open = Kit.ease(k / 0.5);
+    const ridge = (j, s) => {
+      const f = 0.5 + (0.5 * j) / (RINGS - 1), g = Kit.signal(s), pinch = (1 - g.z) / 2;
+      const r = R * (f - pinch * 0.2) + (g.y * 12 + g.x * 5) * Math.sin(j * 0.45 + 0.6);
+      const a = (s / Kit.END) * Math.PI * 2 - Math.PI / 2;
+      return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+    };
+    for (let j = 0; j < RINGS; j++) {
+      const f = 0.5 + (0.5 * j) / (RINGS - 1);
+      if (state !== "pass") { ctx.beginPath(); ctx.arc(cx, cy, R * f, 0, 7); ctx.lineWidth = 2; ctx.strokeStyle = mix(C.panel, C.sig, 0.38); ctx.stroke(); }
+      if (state === "ready") continue;
+      // Each ridge breaks once or twice, like a real print.
+      const breaks = [((j * 1.93 + 0.7) % 5.2) + 0.2, ((j * 3.1 + 2.6) % 5.2) + 0.2];
+      let run = [];
+      const flush = () => { if (run.length > 1) Kit.line(ctx, run, Math.max(4, R * 0.032), C.sig); run = []; };
+      for (let s = 0; s <= t; s += 0.02) breaks.some((b) => Math.abs(s - b) < 0.05 + 0.05 * (1 - j / RINGS)) ? flush() : run.push(ridge(j, s));
+      flush();
+    }
+    if (state !== "pass") Kit.phone(ctx, cx, cy, R * 0.5, Kit.angle(t), { body: C.panelInk, screen: C.panel, back: mix(C.panelInk, C.panel, 0.25) });
+    else {
+      ctx.beginPath(); ctx.arc(cx, cy, R * 0.5 * open, 0, 7); ctx.fillStyle = C.ok; ctx.fill();
+      Kit.tick(ctx, cx - R * 0.33, cy - R * 0.33, R * 0.66, R * 0.13, C.okInk, Kit.ease((k - 0.3) / 0.6));
+    }
+  },
+});
+</script>
+</body>
+</html>
