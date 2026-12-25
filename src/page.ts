@@ -52,7 +52,7 @@ const screens: Record<PageState, Screen> = {
     word: "FLAT",
     line: "signal",
     title: "Lay your phone flat",
-    instruction: "Lay it down, screen up, and keep it still.",
+    instruction: "Lay it on a table, screen up, and keep it still.",
     button: "Start over",
   },
   watching: {

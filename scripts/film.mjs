@@ -1,0 +1,114 @@
+#!/usr/bin/env node
+// Shoots every state and films every transition in WebKit at 3x, the engine iPhones draw with.
+//   npx vite build --mode preview && npx vite preview --port 4180
+//   node scripts/film.mjs http://localhost:4180/ <folder>
+// It needs Playwright's WebKit: npx playwright-core install webkit. The films need ffmpeg.
+import { execFileSync } from "node:child_process";
+import { mkdirSync, rmSync } from "node:fs";
+import { webkit } from "playwright-core";
+
+const [base, out] = process.argv.slice(2);
+mkdirSync(out, { recursive: true });
+const FRAME_MS = 1000 / 30;
+const browser = await webkit.launch();
+const run = (name) => `?replay=${name}&tap`;
+
+/** Opens the page with its clock stopped. Its time then moves only through `step`. */
+async function open(query, { width = 390, height = 664, motion = "no-preference", access } = {}) {
+  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 3, reducedMotion: motion });
+  page.on("pageerror", (error) => console.error(query, error.message));
+  await page.clock.install({ time: 0 });
+  if (access) {
+    await page.addInitScript((access) => {
+      window.DeviceMotionEvent ??= class extends Event {};
+      DeviceMotionEvent.requestPermission = () => (access === "never" ? new Promise(() => {}) : Promise.resolve(access));
+    }, access);
+  }
+  await page.goto(base + query);
+  await page.waitForTimeout(300); // The fonts arrive in real time.
+  await page.clock.pauseAt(1000);
+  await step(page, 500);
+  return page;
+}
+
+/** Moves the page's clock on, and its CSS animations with it. */
+async function step(page, ms) {
+  await page.clock.runFor(ms);
+  await page.evaluate((ms) => {
+    for (const animation of document.getAnimations()) {
+      animation.pause();
+      animation.currentTime += ms;
+      if (animation.currentTime >= animation.effect.getComputedTiming().endTime) animation.finish();
+    }
+  }, ms);
+}
+const tap = (page) => page.evaluate(() => document.getElementById("haptic").click());
+
+const sizes = { "390x664": [390, 664], "375x553": [375, 553], "430x840": [430, 840], "844x340": [844, 340], "320x454": [320, 454] };
+/** Each state: the page to open, and how long after the tap on Start to shoot. */
+const states = {
+  "1-ready": ["", 0],
+  "2-asking": ["", 1500, { access: "never" }],
+  "3-resting-start": [run("rest"), 300],
+  "4-watching": [run("long-edge"), 1500],
+  "5-upside-down": [run("long-edge"), 2250],
+  "6-passed": [run("long-edge"), 5000],
+  "7-failed": [run("no-flip"), 18_500],
+  "8-refused": ["", 1500, { access: "denied" }],
+  "9-unsupported": ["", 4500, { access: "granted" }],
+  "reduced-motion-halfway": [run("long-edge"), 1950, { motion: "reduce" }],
+  "reduced-motion-passed": [run("long-edge"), 5000, { motion: "reduce" }],
+};
+/** Each film: the page, when after the tap it begins and how long it runs. */
+const films = {
+  start: [run("rest"), 0, 1400],
+  "start-with-prompt": ["", 0, 1400, { access: "never" }],
+  pass: [run("long-edge"), 1400, 3000],
+  "pass-slow-flip": [run("slow"), 8500, 3500],
+  "pass-fast-flip": [run("fast"), 1300, 2400],
+  fail: [run("no-flip"), 15_600, 2200],
+  "fail-upside-down": [run("never-back"), 1500, 2000],
+  refused: ["", 0, 1400, { access: "denied" }],
+  "pass-reduced-motion": [run("long-edge"), 2600, 1800, { motion: "reduce" }],
+};
+
+async function shoot(size, name) {
+  const [width, height] = sizes[size];
+  const [query, after, options] = states[name];
+  const page = await open(query, { width, height, ...options });
+  if (after) {
+    await tap(page);
+    // Access is granted in real time, before the clock moves on.
+    await page.waitForTimeout(50);
+    await step(page, after);
+  }
+  await page.screenshot({ path: `${out}/${size}-${name}.png` });
+  await page.close();
+}
+
+async function film(name) {
+  const [query, from, ms, options] = films[name];
+  const page = await open(query, options);
+  const frames = `${out}/frames-${name}`;
+  mkdirSync(frames, { recursive: true });
+  let count = 0;
+  const shot = () => page.screenshot({ path: `${frames}/${String(count++).padStart(3, "0")}.png` });
+  if (from === 0) for (let i = 0; i < 8; i++) await shot();
+  await tap(page);
+  await page.waitForTimeout(50);
+  if (from) await step(page, from);
+  for (let at = 0; at < ms; at += FRAME_MS) {
+    await step(page, FRAME_MS);
+    await shot();
+  }
+  await page.close();
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", "30", "-i", `${frames}/%03d.png`, "-pix_fmt", "yuv420p", "-vf", "scale=780:-2", `${out}/${name}.mp4`]);
+  if (!process.env.KEEP_FRAMES) rmSync(frames, { recursive: true });
+}
+
+const only = process.env.ONLY;
+await Promise.all([
+  ...Object.keys(sizes).flatMap((size) => Object.keys(states).map((name) => [name, () => shoot(size, name)])),
+  ...Object.keys(films).map((name) => [name, () => film(name)]),
+].filter(([name]) => !only || only.split(",").includes(name)).map(([, start]) => start()));
+await browser.close();
