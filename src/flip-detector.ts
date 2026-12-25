@@ -29,6 +29,15 @@ const limits = {
 
 export type FlipProgress = "waiting for rest" | "watching" | "upside down" | "passed";
 
+/**
+ * Gravity's direction with the screen up, or nothing while the phone is tilted too far to tell. Only
+ * the first answer in an attempt means screen up.
+ */
+export function screenSide(acceleration: Axes): Axes | undefined {
+  const side = { x: 0, y: 0, z: Math.sign(acceleration.z) };
+  return angleBetween(acceleration, side) <= limits.screenSideDegrees ? side : undefined;
+}
+
 /** Follows one attempt. Give it readings in order, and each call returns the progress so far. */
 export function createFlipDetector(): (reading: Reading) => FlipProgress {
   let progress: FlipProgress = "waiting for rest";
@@ -47,8 +56,7 @@ export function createFlipDetector(): (reading: Reading) => FlipProgress {
 
   /** Gravity's direction once the phone has been flat, screen up and still for long enough. */
   function resting({ time, acceleration, rotationRate }: Reading): Axes | undefined {
-    const side = { x: 0, y: 0, z: Math.sign(acceleration.z) };
-    if (!screenUp && angleBetween(acceleration, side) <= limits.screenSideDegrees) screenUp = side;
+    screenUp ??= screenSide(acceleration);
 
     const moved =
       !still ||

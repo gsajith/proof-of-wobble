@@ -28,7 +28,7 @@ A web page for iPhone. It asks the person to lay the phone on a flat surface and
 14. As a person who passed, I want to go again, so that I can show someone else.
 15. As a person whose phone turns the page sideways during a flip, I want the attempt to continue, so that screen rotation does not cost me the check.
 16. As a person who left the page or locked the phone mid-attempt, I want to return to the start, so that I am not judged on a gap in the signal.
-17. As a visitor on a computer or an unsupported phone, I want to be told to open the page on an iPhone, so that I am not left with a dead Start button.
+17. As a visitor on a computer or an unsupported phone, I want to be told to open the page on a phone, so that I am not left with a dead Start button.
 18. As a person using VoiceOver, I want instructions and the checkmark announced, so that I can follow the check without seeing it.
 19. As a person who prefers reduced motion, I want a calmer checkmark, so that the page respects my setting.
 20. As a person who cares about privacy, I want my signal to stay on my phone, so that taking the check costs me nothing.
@@ -64,6 +64,8 @@ A web page for iPhone. It asks the person to lay the phone on a flat surface and
 - Passing traces: a flip over the long edge, one over the short edge, a slow one and a fast one.
 - Traces that must not pass: a phone at rest, a lift and return without a flip, a partial flip, a shake, and a phone turned upside down and left there.
 - The graph and checkmark are checked by replaying traces in a desktop browser. They get no unit tests.
+- One test replays a flip in headless Chrome at three iPhone sizes and fails if anything is drawn in the canvas's bottom row, because a canvas cuts off what is past its edge without a sign.
+- Every iPhone browser draws with WebKit, and CI has only Chrome. Faults that only WebKit shows are tested by their cause: points on the line that nearly touch, and the word drawn before its font. Look at drawing changes in WebKit at 3x before showing them.
 - No agent can test phone sensors in a desktop browser. Gautham checks sensor work on his own iPhone at https://proof-of-wobble.vercel.app after each merge, because that address serves `main`.
 
 ## Out of scope

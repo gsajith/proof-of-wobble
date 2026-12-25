@@ -1,22 +1,83 @@
 import { createFlipDetector, type FlipProgress } from "./flip-detector";
-import type { Axes, MotionSource, Reading, Trace } from "./motion";
+import type { MotionSource, Trace } from "./motion";
 import { saveTrace } from "./save-trace";
+import type { Line, SignalGraph } from "./signal-graph";
 
 /** How long to wait for the first reading before deciding there are no motion sensors. */
 const FIRST_READING_TIMEOUT_MS = 3000;
 
-const messages = {
-  ready: "Lay your phone flat, screen up. Tap Start, then allow motion access.",
-  asking: "Allow motion access to continue.",
-  refused:
-    "Motion access was refused. Tap Start and choose Allow. " +
-    "If your browser doesn't ask again, quit the browser, then open this page again.",
-  unsupported: "No motion sensors found. Open this page on an iPhone. Already on one? Reload the page.",
-  "waiting for rest": "Lay your phone flat, screen up, and keep it still.",
-  watching: "Pick up your phone, flip it upside down, then flip it back.",
-  "upside down": "Now flip it back.",
-  passed: "You passed. You're human.",
-} satisfies Record<FlipProgress, string> & Record<string, string>;
+type PageState = "ready" | "asking" | "refused" | "unsupported" | FlipProgress;
+
+interface Screen {
+  /** The big word on the poster. */
+  word: string;
+  line: Line;
+  /** For screen readers, which can't read the word. */
+  title: string;
+  instruction: string;
+  button?: string;
+}
+
+const screens: Record<PageState, Screen> = {
+  ready: {
+    word: "FLAT",
+    line: "ground",
+    title: "Lay your phone flat",
+    instruction: "Put your phone down, screen up. Then tap Start.",
+    button: "Start",
+  },
+  asking: {
+    word: "ALLOW",
+    line: "ground",
+    title: "Allow motion access",
+    instruction: "Allow motion access to continue.",
+    button: "Start over",
+  },
+  refused: {
+    word: "ALLOW",
+    line: "broken",
+    title: "Allow motion access",
+    instruction:
+      "Motion access was refused. Try again, then tap Allow. " +
+      "If your browser doesn't ask, quit it and open this page again.",
+    button: "Try again",
+  },
+  unsupported: {
+    word: "PHONE",
+    line: "broken",
+    title: "This needs a phone",
+    instruction: "No motion sensors found. Open this page on a phone. Already on one? Reload the page.",
+  },
+  "waiting for rest": {
+    word: "FLAT",
+    line: "signal",
+    title: "Lay your phone flat",
+    instruction: "Lay it down, screen up, and keep it still.",
+    button: "Start over",
+  },
+  watching: {
+    word: "FLIP",
+    line: "signal",
+    title: "Flip your phone",
+    instruction: "Pick it up. Turn the screen to the floor. Turn it back.",
+    button: "Start over",
+  },
+  "upside down": {
+    word: "FLIP",
+    line: "signal",
+    title: "Keep flipping",
+    instruction: "Screen to the floor, then back up to you.",
+    button: "Start over",
+  },
+  // Plain until the checkmark moment is built (issue #8).
+  passed: {
+    word: "FLIP",
+    line: "signal",
+    title: "Flip check",
+    instruction: "You passed. You're human.",
+    button: "Go again",
+  },
+};
 
 const saveResults = {
   shared: "Trace shared.",
@@ -29,24 +90,33 @@ const saveResults = {
  * Runs the page in index.html. Without a source, the browser has no motion events.
  * Returns a function that ends the attempt and unhooks the page.
  */
-export function startPage(source: MotionSource | undefined, { canSaveTrace = false } = {}) {
+export function startPage(
+  source: MotionSource | undefined,
+  graph: SignalGraph,
+  { canSaveTrace = false } = {},
+) {
   const element = (id: string) => document.getElementById(id)!;
-  const start = element("start");
-  const startOver = element("start-over");
-  const live = element("live");
+  const button = element("button");
   const save = element("save");
   const saveResult = element("save-result");
 
   const unhook = new AbortController();
   const { signal } = unhook;
   let attempt: AbortController | undefined;
+  let state: PageState;
 
-  function show(state: keyof typeof messages) {
-    element("message").textContent = messages[state];
-    start.hidden = state === "asking" || state === "unsupported" || watching(state);
-    start.textContent = state === "passed" ? "Go again" : "Start";
-    startOver.hidden = state === "passed";
-    live.hidden = !watching(state) && state !== "passed";
+  function show(next: PageState) {
+    const screen = screens[next];
+    state = next;
+    graph.show(screen.word, screen.line);
+    element("title").textContent = screen.title;
+    element("instruction").textContent = screen.instruction;
+    button.textContent = screen.button ?? "";
+    button.hidden = !screen.button;
+    button.classList.toggle("quiet", underWay(next));
+    const hasTrace = screen.line === "signal";
+    save.hidden = !canSaveTrace || !hasTrace;
+    if (!hasTrace) saveResult.textContent = "";
   }
 
   function endAttempt(next: "ready" | "refused" | "unsupported") {
@@ -73,20 +143,19 @@ export function startPage(source: MotionSource | undefined, { canSaveTrace = fal
   function watch(source: MotionSource, ended: AbortSignal) {
     const trace: Trace = [];
     const detect = createFlipDetector();
-    let progress: FlipProgress | undefined;
+    // Before the first reading, so the page stops asking for access as soon as it has it.
+    let progress: FlipProgress = "waiting for rest";
+    show(progress);
     const timeout = setTimeout(() => endAttempt("unsupported"), FIRST_READING_TIMEOUT_MS);
     const stop = source.listen((reading) => {
-      if (trace.length === 0) {
-        clearTimeout(timeout);
-        saveResult.textContent = "";
-      }
+      if (trace.length === 0) clearTimeout(timeout);
       // Readings keep coming after a pass, so a saved trace holds the whole movement.
       trace.push(reading);
-      showReading(trace);
       const next = detect(reading);
       // Only on a change, so VoiceOver reads each message once.
       if (next !== progress) show(next);
       progress = next;
+      graph.add(reading);
     });
     ended.addEventListener("abort", () => {
       clearTimeout(timeout);
@@ -97,20 +166,12 @@ export function startPage(source: MotionSource | undefined, { canSaveTrace = fal
     };
   }
 
-  function showReading(trace: Trace) {
-    const { acceleration, rotationRate } = trace.at(-1)!;
-    element("acceleration").textContent = formatAxes(acceleration, 1);
-    element("rotation").textContent = formatAxes(rotationRate, 0);
-    element("rate").textContent = readingsPerSecond(trace).toFixed(0);
-  }
-
   function leave() {
     if (attempt) endAttempt("ready");
   }
 
-  save.hidden = !canSaveTrace;
-  if (source) start.addEventListener("click", () => begin(source), { signal });
-  startOver.addEventListener("click", leave, { signal });
+  // One button for every state, so VoiceOver's focus stays on it when its label changes.
+  if (source) button.addEventListener("click", () => (underWay(state) ? leave() : begin(source)), { signal });
   // Locking the phone hides the page too.
   document.addEventListener(
     "visibilitychange",
@@ -128,18 +189,6 @@ export function startPage(source: MotionSource | undefined, { canSaveTrace = fal
   };
 }
 
-/** The states of an attempt that has readings but no pass yet. */
-const watching = (state: string) =>
-  state === "waiting for rest" || state === "watching" || state === "upside down";
-
-function formatAxes({ x, y, z }: Axes, digits: number) {
-  return `x ${x.toFixed(digits)}, y ${y.toFixed(digits)}, z ${z.toFixed(digits)}`;
-}
-
-/** The average rate over the last second of the trace. */
-function readingsPerSecond(trace: Trace) {
-  const last = trace.at(-1)!;
-  const first = trace.findLastIndex((reading: Reading) => last.time - reading.time > 1000) + 1;
-  const elapsed = last.time - trace[first]!.time;
-  return elapsed > 0 ? ((trace.length - 1 - first) * 1000) / elapsed : 0;
-}
+/** An attempt has begun and has not passed, so the button is the way out. */
+const underWay = (state: PageState) =>
+  state === "asking" || state === "waiting for rest" || state === "watching" || state === "upside down";
