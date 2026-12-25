@@ -98,7 +98,7 @@ const turnAndBack = (turn: Axes, ms: number, pauseMs: number): Step[] => [
   { ms: pauseMs },
   { ms, turn: back(turn) },
   lower,
-  lie(700),
+  lie(2000),
 ];
 
 /** Picks the phone up, turns it over and leaves it on the table for a while. */
@@ -147,6 +147,21 @@ export const fakes = {
     lift,
     { ms: 600, turn: overLongEdge },
     { ms: 1000 },
+  ]),
+  // Fails, because the 15 seconds run out.
+  "no-flip": synthesize([lie(1000), lift, { ms: 17_000 }]),
+  // Fails too, with half turns still on the graph when the time runs out.
+  "wobbly-no-flip": synthesize([
+    lie(1000),
+    lift,
+    { ms: 9000 },
+    ...[0.6, 0.35, 0.65, 0.4].flatMap((part): Step[] => [
+      { ms: 450, turn: scale(overLongEdge, part) },
+      { ms: 100 },
+      { ms: 450, turn: scale(overLongEdge, -part) },
+      { ms: 300 },
+    ]),
+    { ms: 2300 },
   ]),
   "left-upside-down": synthesize([lie(1000), ...turnedOver(overLongEdge), lie(3500)]),
 };

@@ -6,7 +6,9 @@ import type { Line, SignalGraph } from "./signal-graph";
 /** How long to wait for the first reading before deciding there are no motion sensors. */
 const FIRST_READING_TIMEOUT_MS = 3000;
 
-type PageState = "ready" | "asking" | "refused" | "unsupported" | FlipProgress;
+/** Decided, but not shown yet. The page stays as it is, without the countdown. */
+type Undisclosed = "flipped" | "too late";
+type PageState = "ready" | "asking" | "refused" | "unsupported" | Exclude<FlipProgress, Undisclosed>;
 
 interface Screen {
   /** The big word on the poster. */
@@ -20,15 +22,15 @@ interface Screen {
 
 const screens: Record<PageState, Screen> = {
   ready: {
-    word: "FLAT",
+    word: "HELLO",
     line: "ground",
-    title: "Lay your phone flat",
-    instruction: "Put your phone down, screen up. Then tap Start.",
+    title: "Hello",
+    instruction: "You can prove you're human by moving your phone.",
     button: "Start",
   },
   asking: {
     word: "ALLOW",
-    line: "ground",
+    line: "signal",
     title: "Allow motion access",
     instruction: "Allow motion access to continue.",
     button: "Start over",
@@ -69,12 +71,18 @@ const screens: Record<PageState, Screen> = {
     instruction: "Screen to the floor, then back up to you.",
     button: "Start over",
   },
-  // Plain until the checkmark moment is built (issue #8).
   passed: {
-    word: "FLIP",
-    line: "signal",
-    title: "Flip check",
-    instruction: "You passed. You're human.",
+    word: "HUMAN",
+    line: "check",
+    title: "You're human",
+    instruction: "One flip, over and back.",
+    button: "Go again",
+  },
+  failed: {
+    word: "NOPE",
+    line: "cross",
+    title: "No flip",
+    instruction: "No flip in 15 seconds. Try it again.",
     button: "Go again",
   },
 };
@@ -97,24 +105,38 @@ export function startPage(
 ) {
   const element = (id: string) => document.getElementById(id)!;
   const button = element("button");
+  const action = element("action");
+  const countdown = element("countdown");
   const save = element("save");
   const saveResult = element("save-result");
 
   const unhook = new AbortController();
   const { signal } = unhook;
   let attempt: AbortController | undefined;
-  let state: PageState;
+  let state: PageState | undefined;
+
+  /** New text comes in with a new element, so the CSS plays its entrance. */
+  function write(id: string, text: string) {
+    if (element(id).textContent === text) return;
+    const words = document.createElement("span");
+    words.textContent = text;
+    element(id).replaceChildren(words);
+  }
 
   function show(next: PageState) {
     const screen = screens[next];
+    // The screen faces the floor. Nobody would see the text come in.
+    element("message").classList.toggle("unseen", next === "upside down");
     state = next;
+    // Before the text, which can change the canvas's size.
     graph.show(screen.word, screen.line);
     element("title").textContent = screen.title;
-    element("instruction").textContent = screen.instruction;
-    button.textContent = screen.button ?? "";
-    button.hidden = !screen.button;
+    write("instruction", screen.instruction);
+    write("button", screen.button ?? "");
+    action.hidden = !screen.button;
     button.classList.toggle("quiet", underWay(next));
-    const hasTrace = screen.line === "signal";
+    countdown.hidden = next !== "watching" && next !== "upside down";
+    const hasTrace = screen.line === "signal" || next === "passed" || next === "failed";
     save.hidden = !canSaveTrace || !hasTrace;
     if (!hasTrace) saveResult.textContent = "";
   }
@@ -128,7 +150,7 @@ export function startPage(
   function begin(source: MotionSource) {
     // First, before anything else: iPhone browsers only allow this directly in a tap.
     const access = source.requestAccess();
-    // After a pass, the last attempt is still reading the sensors.
+    // After a result, the last attempt is still reading the sensors.
     attempt?.abort();
     const current = new AbortController();
     attempt = current;
@@ -149,11 +171,17 @@ export function startPage(
     const timeout = setTimeout(() => endAttempt("unsupported"), FIRST_READING_TIMEOUT_MS);
     const stop = source.listen((reading) => {
       if (trace.length === 0) clearTimeout(timeout);
-      // Readings keep coming after a pass, so a saved trace holds the whole movement.
+      // Readings keep coming after a result, so a saved trace holds the whole movement.
       trace.push(reading);
-      const next = detect(reading);
+      const { progress: next, timeLeft } = detect(reading);
+      countdown.style.setProperty("--left", String(timeLeft));
       // Only on a change, so VoiceOver reads each message once.
-      if (next !== progress) show(next);
+      if (next !== progress) {
+        if (next === "flipped" || next === "too late") countdown.hidden = true;
+        else show(next);
+        // The resting start is done, or the flip is.
+        if (progress === "waiting for rest" || next === "passed") tick();
+      }
       progress = next;
       graph.add(reading);
     });
@@ -171,7 +199,27 @@ export function startPage(
   }
 
   // One button for every state, so VoiceOver's focus stays on it when its label changes.
-  if (source) button.addEventListener("click", () => (underWay(state) ? leave() : begin(source)), { signal });
+  if (source) {
+    button.addEventListener(
+      "click",
+      () => {
+        if (underWay(state)) return leave();
+        begin(source);
+        tick();
+      },
+      { signal },
+    );
+    // Still inside the tap, so it can ask for motion access.
+    element("haptic").addEventListener(
+      "click",
+      () => {
+        button.click();
+        // Screen readers don't know about the switch, so it never keeps the focus a mouse gives it.
+        element("haptic").blur();
+      },
+      { signal },
+    );
+  }
   // Locking the phone hides the page too.
   document.addEventListener(
     "visibilitychange",
@@ -189,6 +237,12 @@ export function startPage(
   };
 }
 
-/** An attempt has begun and has not passed, so the button is the way out. */
-const underWay = (state: PageState) =>
+/**
+ * A short vibration, on browsers that let a page ask for one. iPhone browsers don't. There the only
+ * tick is the system's own, when a finger lands on the switch that covers the button in index.html.
+ */
+const tick = () => navigator.vibrate?.(15);
+
+/** An attempt has begun and has no result, so the button is the way out. */
+const underWay = (state: PageState | undefined) =>
   state === "asking" || state === "waiting for rest" || state === "watching" || state === "upside down";
