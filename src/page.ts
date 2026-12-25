@@ -12,7 +12,7 @@ const messages = {
     "Motion access was refused. Tap Start and choose Allow. " +
     "If your browser doesn't ask again, quit the browser, then open this page again.",
   unsupported: "No motion sensors found. Open this page on an iPhone. Already on one? Reload the page.",
-  "waiting for rest": "Lay your phone flat, screen up, and keep it still.",
+  "waiting for rest": "Lay your phone flat on a table, screen up, and keep it still.",
   watching: "Pick up your phone, flip it upside down, then flip it back.",
   "upside down": "Now flip it back.",
   passed: "You passed. You're human.",

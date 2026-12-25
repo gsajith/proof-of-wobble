@@ -2,8 +2,8 @@ import type { Axes, Reading } from "./motion";
 import { add, afterTurn, angleBetween, length, scale } from "./vector";
 
 /**
- * Every limit the flip check uses. They were chosen on synthetic traces and still need tuning on
- * real ones.
+ * Every limit the flip check uses. The rotation rate at rest comes from recorded traces. The
+ * others were chosen on synthetic traces and still need tuning on real ones.
  */
 const limits = {
   /** The resting start: flat and still for this long. */
@@ -15,8 +15,11 @@ const limits = {
   screenSideDegrees: 60,
   /** Degrees between gravity and screen up for the phone to count as flat. */
   restTiltDegrees: 20,
-  /** Degrees per second. Turning faster than this is not still. */
-  restRotationRate: 10,
+  /**
+   * Degrees per second. Turning faster than this is not still. A hand trembles and a table doesn't:
+   * the recorded table stays under 0.45, and the recorded hand passes 1.3 in every half second.
+   */
+  restRotationRate: 0.8,
   /** m/s² away from the average since the phone went still. Further than this is not still. */
   restAccelerationChange: 0.6,
   /** Degrees turned from the resting start. At least this many is upside down. */

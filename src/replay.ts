@@ -1,7 +1,8 @@
 import type { MotionSource, Trace } from "./motion";
+import { recordings } from "./recorded-traces";
 import { fakes, flips } from "./synthetic-traces";
 
-const traces: Record<string, Trace> = { ...flips, ...fakes };
+const traces: Record<string, Trace> = { ...flips, ...fakes, ...recordings };
 
 /** A motion source that plays the named trace at its recorded speed. For development only. */
 export function replay(name: string): MotionSource {
