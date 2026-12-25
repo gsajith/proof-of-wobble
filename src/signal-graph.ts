@@ -28,11 +28,7 @@ const SMOOTHING_MS = 40;
 const PUSH_SHARE = 0.15;
 /** The same for the signal, the checkmark and the X. */
 const LINE_WIDTH = 40;
-/** How long the pointed head is. Half the line's width makes its tip a right angle. */
-const POINT = LINE_WIDTH / 2;
-/** The head turns toward where the line goes over about this long, so it never snaps around. */
-const AIM_MS = 70;
-/** Shares of the screen's width: where the signal's head starts, and where it stops and the line scrolls. */
+/** Shares of the screen's width: where the signal's end starts, and where it stops and the line scrolls. */
 const HEAD_START = 0.19;
 const HEAD_STOP = 0.85;
 /** The line leaves the ground's height over this long, in case the phone isn't flat at Start. */
@@ -66,6 +62,8 @@ export interface SignalGraph {
   show(word: string, line: Line): void;
   /** Draws one more reading at the end of the signal. */
   add(reading: Reading): void;
+  /** Switches between a smooth line and one with a point for every reading. */
+  setSmooth(smooth: boolean): void;
 }
 
 interface Point {
@@ -83,7 +81,7 @@ const easeWithWobble = (t: number) => {
 
 /**
  * Draws on the canvas, at the size its CSS gives it. The live line has a point for every reading.
- * A smooth one is a curve through averages: it has no gaps, but its head jumps on a live phone.
+ * A smooth one is a curve through averages: it has no gaps, but its end jumps on a live phone.
  */
 export function createSignalGraph(canvas: HTMLCanvasElement, { smooth = false } = {}): SignalGraph {
   const ctx = canvas.getContext("2d")!;
@@ -117,8 +115,6 @@ export function createSignalGraph(canvas: HTMLCanvasElement, { smooth = false } 
   let lastDrawn = 0;
   /** Milliseconds since the frame before. */
   let elapsed = 0;
-  /** The way the head points, in radians. */
-  let heading = 0;
   /** Draws once in the next frame, however many readings arrive before it. */
   function redraw() {
     frame ||= requestAnimationFrame(draw);
@@ -131,13 +127,6 @@ export function createSignalGraph(canvas: HTMLCanvasElement, { smooth = false } 
   const wordBox = (height: number) => height * (isResult(line) ? WORD_SHARE_WITH_RESULT : WORD_SHARE);
   /** The word turns over with the phone, and stands upright over a result. */
   const wordTurn = () => (isResult(line) ? 1 : clamp(head?.height ?? 1, -1, 1));
-
-  /** Turns the head some of the way toward a direction, the short way around. */
-  function aim(target: number) {
-    const away = Math.atan2(Math.sin(target - heading), Math.cos(target - heading));
-    heading += away * (1 - Math.exp(-elapsed / AIM_MS));
-    return heading;
-  }
 
   function draw() {
     frame = 0;
@@ -189,19 +178,19 @@ export function createSignalGraph(canvas: HTMLCanvasElement, { smooth = false } 
 
   function drawLine(width: number, height: number) {
     if (!from) {
-      if (line === "signal") drawPaths(ctx, [signalPath(width, height)], LINE_WIDTH, POINT, aim, smooth);
-      else drawShape(ctx, shape(width, height), LINE_WIDTH, aim);
+      if (line === "signal") drawPaths(ctx, [signalPath(width, height)], LINE_WIDTH, smooth);
+      else drawShape(ctx, shape(width, height), LINE_WIDTH);
     } else if (reducedMotion.matches) {
       // One fades out before the other fades in, so they never show through each other.
-      drawShape(ctx, moved() < 0.5 ? from.shape : shape(width, height), LINE_WIDTH, aim);
-      // Faded as a whole. The line and its point overlap, which would show if each were see-through.
+      drawShape(ctx, moved() < 0.5 ? from.shape : shape(width, height), LINE_WIDTH);
+      // Faded as a whole. The strokes of an X overlap, which would show if each were see-through.
       ctx.save();
       ctx.globalCompositeOperation = "destination-out";
       ctx.globalAlpha = 1 - Math.abs(1 - 2 * moved());
       ctx.fillRect(0, 0, width, height);
       ctx.restore();
     } else {
-      drawShape(ctx, between(from.shape, shape(width, height), eased()), LINE_WIDTH, aim);
+      drawShape(ctx, between(from.shape, shape(width, height), eased()), LINE_WIDTH);
     }
   }
 
@@ -230,7 +219,7 @@ export function createSignalGraph(canvas: HTMLCanvasElement, { smooth = false } 
   function shape(width: number, height: number): Shape {
     if (line === "signal") {
       const path = signalPath(width, height);
-      return unbroken(smooth ? rounded(path) : path, POINT);
+      return unbroken(smooth ? rounded(path) : path);
     }
     if (isResult(line)) {
       const top = height * WORD_SHARE_WITH_RESULT;
@@ -244,10 +233,9 @@ export function createSignalGraph(canvas: HTMLCanvasElement, { smooth = false } 
         : shapeOf([at(0.2, 0.2), at(0.8, 0.8)], [at(0.2, 0.8), at(0.8, 0.2)]);
     }
     const y = levels(height)(1);
-    // The point is there too, past the right edge.
-    const end = width + POINT + 5;
-    if (line === "ground") return unbroken([[-LINE_WIDTH, y], [end, y]], POINT);
-    return shapeOf([[-LINE_WIDTH, y], [width * 0.36, y]], [[width * 0.64, y], [end, y]], POINT);
+    const end = width + 5;
+    if (line === "ground") return unbroken([[-LINE_WIDTH, y], [end, y]]);
+    return shapeOf([[-LINE_WIDTH, y], [width * 0.36, y]], [[width * 0.64, y], [end, y]]);
   }
 
   /** Changes what is on screen, moving from what is there now. */
@@ -319,6 +307,11 @@ export function createSignalGraph(canvas: HTMLCanvasElement, { smooth = false } 
       if (smooth) average(head);
       // Keep two points past the left edge, so the line still starts off screen.
       while (points.length > 2 && points[2]!.time < time - WINDOW_MS * 1.1) points.shift();
+      redraw();
+    },
+    setSmooth(next) {
+      smooth = next;
+      recent = [];
       redraw();
     },
   };

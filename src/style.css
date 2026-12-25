@@ -91,13 +91,6 @@ canvas {
   background: var(--ink);
   transform: scaleX(var(--left, 1));
   transform-origin: left;
-  /* Long enough to see it fill up again when the phone is put back down. */
-  transition: transform 200ms linear;
-}
-@starting-style {
-  #countdown {
-    transform: scaleX(0);
-  }
 }
 /* Fills the button, so every tap lands on it. It keeps its native look, or it doesn't tick. */
 #haptic {
@@ -135,7 +128,8 @@ button:active,
 
   filter: brightness(0.88);
 }
-button:focus-visible {
+button:focus-visible,
+#tune input:focus-visible {
   outline: 3px solid var(--ink);
   outline-offset: 3px;
 }
@@ -155,6 +149,30 @@ button.quiet {
 }
 #save-result:not(:empty) {
   margin-bottom: 12px;
+}
+/* The hidden aid that ?tune shows. */
+#tune {
+  margin-bottom: 12px;
+  font-weight: 700;
+}
+#tune label {
+  display: grid;
+  grid-template-columns: 6.5em 1fr 3em;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+#tune input {
+  accent-color: var(--ink);
+  min-width: 0;
+}
+#tune input[type="checkbox"] {
+  justify-self: start;
+  width: 24px;
+  height: 24px;
+}
+#tune output {
+  text-align: right;
 }
 
 /* A phone on its side is too short for the stack, so the words and button move beside the poster. */
@@ -196,8 +214,5 @@ button.quiet {
   button:active,
   #action:has(#haptic:active) button {
     transform: none;
-  }
-  #countdown {
-    transition: none;
   }
 }

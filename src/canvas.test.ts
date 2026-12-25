@@ -24,7 +24,7 @@ const sizes = [
 ];
 const endings = [
   ["the checkmark", "?replay=long-edge", "You're human"],
-  ["the X", "?replay=no-flip&skip=15", "No flip in"],
+  ["the X", "?replay=no-flip&tune&countdown=5", "No flip in"],
 ] as const;
 test.concurrent.each(sizes.flatMap(([width, height]) => endings.map((ending) => [width!, height!, ...ending] as const)))(
   "at %ix%i nothing touches the canvas's bottom row, from Start through %s",
@@ -96,9 +96,9 @@ async function openGraph(options = {}, smooth = false) {
 test.concurrent.each([
   ["line", false],
   ["smooth line", true],
-])("the head is a right-angled point with no seam or step where it joins the %s", async (_, smooth) => {
+])("the %s ends flat, with no seam or step before it", async (_, smooth) => {
   const page = await openGraph({ deviceScaleFactor: 3 }, smooth);
-  /** For each column of the line's last 40 px: where its ink starts and ends, and any gap inside it. */
+  /** For each column of the line's last 40 px, and the one past it: where its ink starts and ends, and any gap inside it. */
   const columns = await page.evaluate(async () => {
     window.graph.show("FLIP", "signal");
     window.hold(-9.81, 20_000);
@@ -109,24 +109,26 @@ test.concurrent.each([
     const opacity = (x: number, y: number) => data[(y * width + x) * 4 + 3]!;
     const columns = [];
     const tip = Math.round(width * 0.85);
-    for (let x = tip - 120; x < tip - 3; x++) {
+    for (let x = tip - 120; x <= tip + 3; x++) {
       const inked = Array.from({ length: rows }, (_, y) => y).filter((y) => opacity(x, y) > 127);
-      const [start, end] = [inked[0]!, inked.at(-1)!];
+      const [start, end] = [inked[0] ?? 0, inked.at(-1) ?? -1];
       let gap = false;
       for (let y = start + 1; y < end; y++) gap ||= opacity(x, y) < 250;
       columns.push({ start, end, gap });
     }
     return columns;
   });
-  expect(columns.some(({ gap }) => gap)).toBe(false);
-  // The line is 120 rows thick at 3x, and its point narrows by two rows a column over the last 60.
-  for (const [i, { start, end }] of columns.entries()) {
-    expect(Math.abs(end - start + 1 - Math.min(120, 2 * (columns.length + 3 - i)))).toBeLessThan(6);
-    if (i > 0) expect(Math.max(start - columns[i - 1]!.start, columns[i - 1]!.end - end)).toBeLessThan(3);
+  const rows = columns.map(({ start, end }) => end - start + 1);
+  // The line is 120 rows thick at 3x, all the way to its end. The end can fall partway into a column.
+  for (const [i, { start, gap }] of columns.slice(0, -5).entries()) {
+    expect(gap).toBe(false);
+    expect(Math.abs(rows[i]! - 120)).toBeLessThan(3);
+    expect(start).toBe(columns[0]!.start);
   }
+  expect(rows.at(-1)).toBe(0);
 });
 
-test.concurrent("the live line's head stops at 85% of the width", async () => {
+test.concurrent("the live line's end stops at 85% of the width", async () => {
   const page = await openGraph();
   const head = await page.evaluate(async () => {
     window.graph.show("FLIP", "signal");
@@ -222,6 +224,15 @@ test.concurrent.each([
   } else {
     // All but the few readings that the head covers.
     expect(seen.mostPieces).toBeGreaterThan(seen.readings / 2);
+  }
+});
+
+test.concurrent("only ?tune shows the tuning panel", async () => {
+  const page = await browser.newPage();
+  for (const [query, panels] of [["", 0], ["?tune", 1]] as const) {
+    await page.goto(server.resolvedUrls!.local[0]! + query);
+    await page.getByRole("button", { name: "Start" }).waitFor();
+    expect(await page.locator("#tune").count()).toBe(panels);
   }
 });
 

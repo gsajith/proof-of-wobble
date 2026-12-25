@@ -4,7 +4,7 @@ The original idea was to tell a human flip from a robotic one. Gautham dropped t
 
 ## Update, 2026-12-24
 
-Gautham added one failing case: no flip within 15 seconds of picking the phone up ends in an X. It means the flip did not happen in time, not that a robot was found.
+Gautham added one failing case: no flip within 15 seconds of tapping Start ends in an X. It means the flip did not happen in time, not that a robot was found.
 
 ## Consequences
 

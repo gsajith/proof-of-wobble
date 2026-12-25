@@ -17,15 +17,11 @@ export interface Shape {
   /** Where the first half ends and where the second begins. The same place on an unbroken line. */
   joints: readonly [Place, Place];
   halves: readonly [Piece[], Piece[]];
-  /** How long the point at its right end is. 0 is an end cut square. */
-  point: number;
 }
 
 const PIECES = 60;
 /** Points closer than this are dropped, because WebKit leaves a wedge of the line empty at them. */
 const CLOSEST = 3;
-/** A hand's tremor moves the line's end back and forth by less than this. */
-const TREMOR = 7;
 
 const distance = ([ax, ay]: Place, [bx, by]: Place) => Math.hypot(bx - ax, by - ay);
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -59,16 +55,15 @@ const pieces = (path: readonly Place[]): Piece[] => {
 };
 
 /** A shape from the paths of its two halves. */
-export const shapeOf = (first: Place[], second: Place[], point = 0): Shape => ({
+export const shapeOf = (first: Place[], second: Place[]): Shape => ({
   joints: [first.at(-1)!, second[0]!],
   halves: [pieces(first), pieces(second)],
-  point,
 });
 
 /** A shape from one unbroken path, halved at its middle. */
-export function unbroken(path: Place[], point: number): Shape {
+export function unbroken(path: Place[]): Shape {
   const places = evenly(path, PIECES * 2);
-  return shapeOf(places.slice(0, PIECES + 1), places.slice(PIECES), point);
+  return shapeOf(places.slice(0, PIECES + 1), places.slice(PIECES));
 }
 
 /** The shape between two others: `a` at 0, `b` at 1, and a little beyond either is fine. */
@@ -84,7 +79,6 @@ export function between(a: Shape, b: Shape, t: number): Shape {
   return {
     joints: [mixPlace(a.joints[0], b.joints[0], t), mixPlace(a.joints[1], b.joints[1], t)],
     halves: [half(0), half(1)],
-    point: Math.max(0, mix(a.point, b.point, t)),
   };
 }
 
@@ -114,65 +108,23 @@ export function rounded(path: readonly Place[]): Place[] {
   return curve;
 }
 
-/** Given the way the line goes at its end, answers the way its point points. */
-type Aim = (heading: number) => number;
-
 /** Draws a shape in the current fill and stroke colour. */
-export function drawShape(ctx: CanvasRenderingContext2D, shape: Shape, width: number, aim: Aim) {
-  drawPaths(ctx, paths(shape), width, shape.point, aim, true);
+export function drawShape(ctx: CanvasRenderingContext2D, shape: Shape, width: number) {
+  drawPaths(ctx, paths(shape), width, true);
 }
 
 /**
- * Draws paths as one line where they meet. The last ends in a point as wide as the line, along its
- * way. A smooth line is a curve that leaves out points that nearly touch. Otherwise straight pieces
- * join every point, and WebKit can leave gaps.
+ * Draws paths as one line where they meet. The last ends flat, cut square to the way it goes. A
+ * smooth line is a curve that leaves out points that nearly touch. Otherwise straight pieces join
+ * every point, and WebKit can leave gaps.
  */
-export function drawPaths(
-  ctx: CanvasRenderingContext2D,
-  paths: Place[][],
-  width: number,
-  point: number,
-  aim: Aim,
-  smooth: boolean,
-) {
-  if (point > 1) {
-    const body = [...paths.at(-1)!];
-    const tip = body.pop()!;
-    // The line ends short of the tip, so it can't cover the point. How short is measured along the
-    // line, so that a sharp turn moves the end smoothly, and in steps too long for a hand's tremor.
-    const straight = point + 2;
-    let left = straight + width * 0.3;
-    let end = tip;
-    while (body.length > 0) {
-      const place = body.at(-1)!;
-      const step = distance(place, end);
-      if (step >= left) {
-        end = mixPlace(end, place, left / step);
-        break;
-      }
-      if (step >= TREMOR) {
-        left -= step;
-        end = place;
-      }
-      body.pop();
-    }
-    const angle = aim(Math.atan2(tip[1] - end[1], tip[0] - end[0]));
-    const at = (along: number, across: number): Place => [
-      tip[0] - along * Math.cos(angle) - across * Math.sin(angle),
-      tip[1] - along * Math.sin(angle) + across * Math.cos(angle),
-    ];
-    const start = at(straight, 0);
-    paths = [...paths.slice(0, -1), [...body, end]];
-    if (distance(end, start) > CLOSEST) paths.push([end, start]);
-    // One filled piece. Its round back covers the join, whichever way the line comes in.
-    ctx.beginPath();
-    ctx.moveTo(...tip);
-    ctx.lineTo(...at(point, width / 2));
-    ctx.lineTo(...at(straight, width / 2));
-    ctx.arc(...start, width / 2, angle + Math.PI / 2, angle - Math.PI / 2);
-    ctx.lineTo(...at(point, -width / 2));
-    ctx.fill();
-  }
+export function drawPaths(ctx: CanvasRenderingContext2D, paths: Place[][], width: number, smooth: boolean) {
+  // Beside such a thick line, the last piece has to be half the line's width long, or the end looks
+  // bitten.
+  const last = [...paths.at(-1)!];
+  const tip = last.pop()!;
+  while (last.length > 1 && distance(last.at(-1)!, tip) < width / 2) last.pop();
+  paths = [...paths.slice(0, -1), [...last, tip]];
 
   ctx.beginPath();
   let pen: Place | undefined;
