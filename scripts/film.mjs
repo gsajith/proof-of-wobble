@@ -10,6 +10,8 @@ import { webkit } from "playwright-core";
 const [base, out] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const FRAME_MS = 1000 / 30;
+/** The films' clock, which the card shows. */
+const NOW = Date.parse("2026-12-24T20:30");
 const browser = await webkit.launch();
 const run = (name) => `?replay=${name}&tap`;
 const print = (name) => `?print&replay=${name}&tap`;
@@ -18,7 +20,7 @@ const print = (name) => `?print&replay=${name}&tap`;
 async function open(query, { width = 390, height = 664, motion = "no-preference", access } = {}) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 3, reducedMotion: motion });
   page.on("pageerror", (error) => console.error(query, error.message));
-  await page.clock.install({ time: 0 });
+  await page.clock.install({ time: NOW });
   if (access) {
     await page.addInitScript((access) => {
       window.DeviceMotionEvent ??= class extends Event {};
@@ -27,7 +29,7 @@ async function open(query, { width = 390, height = 664, motion = "no-preference"
   }
   await page.goto(base + query);
   await page.waitForTimeout(300); // The fonts arrive in real time.
-  await page.clock.pauseAt(60_000);
+  await page.clock.pauseAt(NOW + 60_000);
   await step(page, 500);
   return page;
 }

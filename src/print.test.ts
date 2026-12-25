@@ -1,0 +1,128 @@
+// @vitest-environment node
+import { chromium, webkit, type Browser, type Page } from "playwright-core";
+import { createServer, type ViteDevServer } from "vite";
+import { afterAll, beforeAll, expect, test } from "vitest";
+import { verificationNumber } from "./card";
+import { flips } from "./synthetic-traces";
+
+let server: ViteDevServer;
+let browser: Browser;
+beforeAll(async () => {
+  [server, browser] = await Promise.all([
+    createServer({ logLevel: "silent", server: { port: 0 } }).then((server) => server.listen()),
+    // As in canvas.test.ts.
+    process.env.WEBKIT ? webkit.launch() : chromium.launch({ channel: "chrome" }),
+  ]);
+}, 30_000);
+afterAll(() => Promise.all([browser?.close(), server?.close()]), 30_000);
+
+async function open(query: string, options = {}) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 664 }, ...options });
+  await page.goto(`${server.resolvedUrls!.local[0]!}?print&tap&${query}`);
+  await page.getByRole("button", { name: "Start" }).waitFor();
+  return page;
+}
+const tapButton = (page: Page) => page.evaluate(() => document.getElementById("haptic")!.click());
+/** How wide the card looks, as a share of the page. Its tilt changes that a little. */
+const cardWidth = (page: Page) =>
+  page.evaluate(() => document.getElementById("card")!.getBoundingClientRect().width / innerWidth);
+
+test.concurrent("the sweep goes once round, clockwise from the top, in the countdown's time", async () => {
+  const page = await open("tune&countdown=6&replay=no-flip");
+  const reached = await page.evaluate(async () => {
+    const canvas = document.querySelector("canvas")!;
+    const ctx = canvas.getContext("2d")!;
+    const [width, height] = [canvas.width, canvas.height];
+    const top = height * 0.3;
+    const radius = Math.min(width * 0.92, (height - top) * 0.93) / 2;
+    /** Whether any ring is inked, and not just faint, this share of the way round. */
+    const inked = (share: number) => {
+      const angle = share * Math.PI * 2 - Math.PI / 2;
+      return Array.from({ length: 60 }, (_, i) => radius * (0.6 + i / 150)).some((r) => {
+        const [x, y] = [width / 2 + Math.cos(angle) * r, (height + top) / 2 + 5 * devicePixelRatio + Math.sin(angle) * r];
+        return ctx.getImageData(Math.round(x), Math.round(y), 1, 1).data[3]! > 200;
+      });
+    };
+    const shares = [0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9];
+    const reached: Record<number, number> = {};
+    const start = performance.now();
+    document.getElementById("haptic")!.click();
+    while (performance.now() - start < 6500) {
+      await new Promise(requestAnimationFrame);
+      for (const share of shares) if (inked(share)) reached[share] ??= (performance.now() - start) / 6000;
+    }
+    return reached;
+  });
+  expect(Object.keys(reached)).toHaveLength(7);
+  for (const [share, time] of Object.entries(reached)) expect(Math.abs(time - Number(share))).toBeLessThan(0.04);
+  // The only countdown.
+  expect(await page.locator("#countdown").isVisible()).toBe(false);
+});
+
+test.concurrent("a pass turns the page into the card, and Go again turns it back", async () => {
+  const page = await open("tune&wait=1&replay=long-edge");
+  await tapButton(page);
+  await page.getByText("One flip, over and back.").waitFor();
+  expect(await cardWidth(page)).toBe(1);
+  expect(await page.locator("#details").textContent()).toBe("");
+
+  await page.waitForTimeout(2800);
+  expect(await cardWidth(page)).toBeGreaterThan(0.6);
+  expect(await cardWidth(page)).toBeLessThan(0.85);
+  expect(await page.locator("#details .number").textContent()).toMatch(/^([0-9A-Z]{4}-){3}[0-9A-Z]{4}$/);
+  expect(await page.locator("#details").textContent()).toContain(String(new Date().getFullYear()));
+
+  await tapButton(page);
+  await page.getByText("keep it still").waitFor();
+  await page.waitForTimeout(700);
+  expect(await cardWidth(page)).toBe(1);
+  expect(await page.locator("#details").textContent()).toBe("");
+});
+
+test.concurrent("going again before the zoom begins leaves the page whole", async () => {
+  const page = await open("tune&wait=1&replay=long-edge");
+  await tapButton(page);
+  await page.getByText("One flip, over and back.").waitFor();
+  await tapButton(page);
+  await page.waitForTimeout(1800);
+  expect(await cardWidth(page)).toBe(1);
+});
+
+test.concurrent("a fail has no card", async () => {
+  const page = await open("tune&countdown=5&wait=0&replay=no-flip");
+  await tapButton(page);
+  await page.getByText("No flip in 5 seconds").waitFor();
+  await page.waitForTimeout(1500);
+  expect(await cardWidth(page)).toBe(1);
+});
+
+test.concurrent("the open card turns as the phone turns, and with reduced motion it doesn't", async () => {
+  const turns = async (options = {}) => {
+    const page = await open("tune&wait=0&zoom=0.3&replay=flip-then-tilt", options);
+    await tapButton(page);
+    await page.getByText("One flip, over and back.").waitFor();
+    // The hand holds still for a while, then tilts.
+    await page.waitForTimeout(1500);
+    return page.evaluate(async () => {
+      const angles: number[] = [];
+      for (const end = performance.now() + 5000; performance.now() < end; ) {
+        await new Promise(requestAnimationFrame);
+        angles.push(Number(/rotateY\((.*?)deg\)/.exec(document.getElementById("card")!.style.transform)![1]));
+      }
+      return [Math.min(...angles), Math.max(...angles)] as const;
+    });
+  };
+  const [[least, most], calm] = await Promise.all([turns(), turns({ reducedMotion: "reduce" })]);
+  expect(least).toBeLessThan(-5);
+  expect(most).toBeGreaterThan(5);
+  // Compared with ==, because the angle can be -0.
+  expect(calm.every((angle) => angle == 0)).toBe(true);
+});
+
+test("the number is four groups of four, and differs with the motion and the time", () => {
+  const number = verificationNumber(flips["long-edge"], 1);
+  expect(number).toMatch(/^([0-9A-HJKMNP-TV-Z]{4}-){3}[0-9A-HJKMNP-TV-Z]{4}$/);
+  expect(verificationNumber(flips["long-edge"], 1)).toBe(number);
+  expect(verificationNumber(flips["long-edge"], 2)).not.toBe(number);
+  expect(verificationNumber(flips.fast, 1)).not.toBe(number);
+});

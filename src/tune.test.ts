@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import html from "../index.html?raw";
 import { limits } from "./flip-detector";
+import { look, tunableLook } from "./print-settings";
 import type { SignalGraph } from "./signal-graph";
 import { showTunePanel } from "./tune";
 
@@ -43,4 +44,28 @@ test("a link's numbers stay within the sliders, and anything else is the default
   expect(limits).toMatchObject({ flipMs: 30_000, passPauseMs: defaults.passPauseMs });
   open("?tune&countdown=Infinity");
   expect(limits).toEqual(defaults);
+});
+
+test("with ?print every setting of the look applies at once and survives a reload", () => {
+  const defaultLook = { ...look };
+  const openPrint = (query: string) => {
+    Object.assign(look, defaultLook);
+    history.replaceState(null, "", `/${query}`);
+    document.body.innerHTML = new DOMParser().parseFromString(html, "text/html").body.innerHTML;
+    showTunePanel(graph, tunableLook);
+  };
+  openPrint("?print&tune");
+  expect(look).toEqual(defaultLook);
+  for (const { name } of tunableLook.sliders) {
+    input(name).value = input(name).max;
+    input(name).dispatchEvent(new Event("input"));
+    input(name).dispatchEvent(new Event("change"));
+  }
+  for (const { name } of tunableLook.switches!) input(name).click();
+  const changed = { ...look };
+  for (const key of Object.keys(look) as (keyof typeof look)[]) expect([key, look[key]]).not.toEqual([key, defaultLook[key]]);
+
+  openPrint(location.search);
+  expect(look).toEqual(changed);
+  Object.assign(look, defaultLook);
 });

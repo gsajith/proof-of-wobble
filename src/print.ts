@@ -144,6 +144,8 @@ export function createPrint(canvas: HTMLCanvasElement, card: Card): SignalGraph 
           const path = [place(from)];
           for (let step = Math.floor(from * STEPS) + 1; step < stop * STEPS; step++) path.push(place(step / STEPS));
           path.push(place(stop));
+          // A closed ring runs on over its start. Two ends that only touch show a hairline.
+          if (closed === 1 && stop === 1) path.push(place(1.004));
           drawPaths(ctx, [path], width, true);
         }
         from = Math.max(from, to + 2 * half);

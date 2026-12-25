@@ -129,22 +129,22 @@ export function createCard(): Card {
     step();
   }
 
-  function write(trace: Trace) {
-    const now = new Date();
+  function write(trace: Trace, passed: Date) {
     const line = (tag: string, text: string) => Object.assign(document.createElement(tag), { textContent: text });
     details.replaceChildren(
       // The canvas draws these words, so this is only for screen readers.
       Object.assign(line("p", "Verified human."), { className: "unseen-text" }),
-      Object.assign(line("p", verificationNumber(trace, now.getTime())), { className: "number" }),
-      line("p", new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(now)),
+      Object.assign(line("p", verificationNumber(trace, passed.getTime())), { className: "number" }),
+      line("p", new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(passed)),
     );
   }
 
   return {
     open(trace) {
+      const passed = new Date();
       wait = setTimeout(() => {
         turned = { x: 0, y: 0 };
-        write(trace);
+        write(trace, passed);
         setOpen(true);
       }, look.zoomWaitMs);
     },
