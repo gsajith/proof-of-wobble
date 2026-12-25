@@ -37,16 +37,15 @@ export function showTunePanel(graph: SignalGraph) {
     Object.assign(input, { min, max, step });
     const asked = parseFloat(params.get(name) ?? "");
     // The slider keeps a number from the URL within its range.
-    input.value = String(Number.isNaN(asked) ? limits[limit] / 1000 : asked);
+    input.value = String(Number.isFinite(asked) ? asked : limits[limit] / 1000);
     const apply = () => {
       limits[limit] = Math.round(input.valueAsNumber * 1000);
       value.textContent = `${input.value} s`;
     };
     apply();
-    input.addEventListener("input", () => {
-      apply();
-      keep(name, input.value);
-    });
+    input.addEventListener("input", apply);
+    // Only once the slider is let go: WebKit throws after 100 changes of the URL in 10 seconds.
+    input.addEventListener("change", () => keep(name, input.value));
   }
 
   const { input: smooth } = control("Smooth line", "line", "checkbox");
