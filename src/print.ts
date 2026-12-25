@@ -214,7 +214,9 @@ export function createPrint(canvas: HTMLCanvasElement, card: Card): SignalGraph 
     ctx.fillStyle = ctx.strokeStyle = INK;
 
     const top = height * WORD_SHARE;
-    const radius = Math.min(width * 0.92, (height - top) * 0.93) / 2;
+    // On the card the outermost ring ends at the margin, as the words do.
+    const inside = (width - 2 * card.margin()) / (1 + look.stroke / 330);
+    const radius = Math.min(mix(width * 0.92, inside, card.opened()), (height - top) * 0.93) / 2;
     const middle: Place = [width / 2, (height + top) / 2 + 5];
     const result = isResult(line) ? Math.min(1, (now - resultAt) / RESULT_MS) : 0;
     const closed = line === "check" ? (calm ? 1 : easeInOut(Math.min(1, result / 0.6))) : 0;
@@ -273,7 +275,7 @@ export function createPrint(canvas: HTMLCanvasElement, card: Card): SignalGraph 
     if (calm && open === 0) return;
     const turn = calm ? 1 : (isResult(line) ? 1 : clamp(shown.up.z, -1, 1)) * open;
     const room = height * 0.38 * card.opened();
-    const box = { x: width / 2, width: width - 40 };
+    const box = { x: width / 2, width: width - 2 * card.margin() };
     ctx.save();
     if (calm) ctx.globalAlpha = open;
     if (room > 1) drawWordIn(ctx, "VERIFIED", { ...box, y: (room - 8) / 2, height: Math.max(1, room - 8), turn: 1 });

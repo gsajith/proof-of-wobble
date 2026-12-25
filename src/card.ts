@@ -9,6 +9,8 @@ import { followTilt } from "./tilt";
 const EDGES = 5;
 /** Pixels from the eye to the card. */
 const PERSPECTIVE = 1600;
+/** As in style.css. */
+const PAGE_MARGIN = 20;
 const CLOSE_MS = 450;
 const LIGHT_MS = 350;
 const FLOAT_MS = 5200;
@@ -40,7 +42,9 @@ export interface Card {
   zoomAgain(): void;
   /** How far the page has become the card, from 0 to 1. */
   opened(): number;
-  /** Calls back whenever that changes. */
+  /** From the page's edge to what is on it, in pixels. The card has a margin of its own. */
+  margin(): number;
+  /** Calls back whenever the page becomes more or less of a card. */
   onZoom(callback: () => void): void;
   /** Call this when the ink on the canvas has changed. The seal goes behind the checkmark. */
   inked(seal: { x: number; y: number; radius: number }): void;
@@ -96,6 +100,7 @@ export function createCard(): Card {
   let lit = 0;
 
   const opened = () => easeInOut(progress);
+  const margin = () => mix(PAGE_MARGIN, look.cardPadding, opened());
 
   function move() {
     frame = 0;
@@ -128,6 +133,8 @@ export function createCard(): Card {
     const radius = `${30 * Math.min(1, open * 3)}px`;
     card.style.transform = open ? turned : "";
     card.style.borderRadius = radius;
+    card.style.setProperty("--open", String(open));
+    card.style.setProperty("--margin", `${margin()}px`);
     for (const [i, edge] of edges.entries()) {
       edge.style.transform = `${turned} translateZ(${-look.thickness * open * (1 - i / EDGES)}px)`;
       edge.style.borderRadius = radius;
@@ -216,6 +223,7 @@ export function createCard(): Card {
       if (isOpen) progress = 0;
     },
     opened,
+    margin,
     onZoom(callback) {
       zoomed = callback;
     },

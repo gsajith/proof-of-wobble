@@ -27,6 +27,8 @@ export const look = {
   zoomMs: 1300,
   /** The card's size as a share of the page. */
   cardSize: 0.74,
+  /** Between the card's edge and what is on it, in pixels before the card shrinks. */
+  cardPadding: 23,
   /** The most the card turns against the phone, in degrees. */
   tilt: 20,
   /** In pixels. */
@@ -64,6 +66,7 @@ export const tunableLook: Tunable<typeof look> = {
     { label: "Zoom wait", name: "wait", key: "zoomWaitMs", min: 0, max: 3, step: 0.1, unit: " s", per: 1000 },
     { label: "Zoom time", name: "zoom", key: "zoomMs", min: 0.3, max: 3, step: 0.1, unit: " s", per: 1000 },
     { label: "Card size", name: "card", key: "cardSize", min: 0.5, max: 0.9, step: 0.01 },
+    { label: "Card padding", name: "padding", key: "cardPadding", min: 10, max: 60, step: 1, unit: " px" },
     { label: "Card tilt", name: "tilt", key: "tilt", min: 0, max: 40, step: 1, unit: "°" },
     { label: "Card thickness", name: "thickness", key: "thickness", min: 0, max: 60, step: 1, unit: " px" },
     { label: "Glare", name: "glare", key: "glare", min: 0, max: 1, step: 0.05 },
