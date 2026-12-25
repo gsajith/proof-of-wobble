@@ -128,7 +128,8 @@ button:active,
 
   filter: brightness(0.88);
 }
-button:focus-visible {
+button:focus-visible,
+#tune input:focus-visible {
   outline: 3px solid var(--ink);
   outline-offset: 3px;
 }
