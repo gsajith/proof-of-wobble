@@ -23,7 +23,7 @@ const screens: Record<PageState, Screen> = {
     word: "HELLO",
     line: "ground",
     title: "Hello",
-    instruction: "You can prove you're human by moving your phone. Tap start to begin.",
+    instruction: "You can prove you're human by moving your phone.",
     button: "Start",
   },
   asking: {

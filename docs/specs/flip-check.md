@@ -49,11 +49,11 @@ A web page for iPhone. It greets the person with HELLO and a Start button. After
 - A reading holds a timestamp, acceleration including gravity on three axes, and rotation rate on three axes. A trace is a list of readings. The real sensor and a replayed trace provide readings through the same interface.
 - iPhone browsers require the permission request to come directly from a tap, on an HTTPS page. The request happens in the Start tap itself, with nothing awaited before it.
 - The page states are: ready, asking permission, permission refused, unsupported, waiting for the resting start, watching for the flip, passed, failed.
-- The flip detector is a pure module with no browser access. It takes readings in order and reports one of: waiting for the resting start, watching, upside down, passed, failed.
+- The flip detector is a pure module with no browser access. It takes readings in order and reports one of: waiting for the resting start, watching, upside down, passed, failed. With it comes the share of the time that is left.
 - The detector learns which way gravity points during the resting start and measures turns relative to that. This avoids depending on the sign convention a browser uses.
 - A pass needs all of these in order: a resting start, a turn to nearly upside down, and a return to nearly screen up. Rotation-rate readings must also agree that the phone turned through that movement. A partial flip returns the detector to watching.
 - An attempt fails when 15 seconds go by without a flip after the phone leaves its resting start. Putting the phone back into a resting start resets the time, and a phone that stays on the table never fails.
-- A countdown bar along the top edge drains over those 15 seconds while the page watches for the flip. It is full again whenever the time resets, and goes when a result comes.
+- A countdown bar on the button's bottom edge drains over those 15 seconds while the page watches for the flip. It is full again whenever the time resets, and goes when a result comes.
 - A result shows once the screen no longer faces the floor and the phone has slowed down, so the person sees it arrive.
 - Motion explains each change: the word turns over as the phone does, and the line bends from one state's shape into the next, always equally thick. With reduced motion both fade instead.
 - Starting values are chosen from synthetic traces, then tuned on Gautham's own flips and one or two fake attempts. They live together in one place.
