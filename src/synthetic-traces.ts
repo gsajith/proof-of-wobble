@@ -150,5 +150,18 @@ export const fakes = {
   ]),
   // Fails, because the 15 seconds run out.
   "no-flip": synthesize([lie(1000), lift, { ms: 17_000 }]),
+  // Fails too, with half turns still on the graph when the time runs out.
+  "wobbly-no-flip": synthesize([
+    lie(1000),
+    lift,
+    { ms: 9000 },
+    ...[0.6, 0.35, 0.65, 0.4].flatMap((part): Step[] => [
+      { ms: 450, turn: scale(overLongEdge, part) },
+      { ms: 100 },
+      { ms: 450, turn: scale(overLongEdge, -part) },
+      { ms: 300 },
+    ]),
+    { ms: 2300 },
+  ]),
   "left-upside-down": synthesize([lie(1000), ...turnedOver(overLongEdge), lie(3500)]),
 };

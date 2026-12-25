@@ -67,6 +67,7 @@ const films = {
   "pass-slow-flip": [run("slow"), 8500, 3500],
   "pass-fast-flip": [run("fast"), 1300, 2400],
   fail: [run("no-flip"), 15_600, 2200],
+  "fail-from-wobbles": [run("wobbly-no-flip"), 13_500, 4000],
   refused: ["", 0, 1400, { access: "denied" }],
   "pass-reduced-motion": [run("long-edge"), 2600, 1800, { motion: "reduce" }],
 };

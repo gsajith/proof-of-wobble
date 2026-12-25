@@ -147,14 +147,24 @@ test.concurrent("a live signal that comes unevenly gives a line whose points nev
   await page.goto(server.resolvedUrls!.local[0]!);
   const seen = await page.evaluate(async () => {
     const seen = { pieces: 0, shortest: Infinity };
+    /** The pieces of the path so far. Only a stroked path counts: a filled one has no line to break. */
+    let pieces: number[] = [];
     let at = [0, 0];
     const go = (x: number, y: number) => {
-      seen.pieces++;
-      seen.shortest = Math.min(seen.shortest, Math.hypot(x - at[0]!, y - at[1]!));
+      pieces.push(Math.hypot(x - at[0]!, y - at[1]!));
       at = [x, y];
     };
-    const { moveTo, lineTo, quadraticCurveTo } = CanvasRenderingContext2D.prototype;
+    const { beginPath, stroke, moveTo, lineTo, quadraticCurveTo } = CanvasRenderingContext2D.prototype;
     Object.assign(CanvasRenderingContext2D.prototype, {
+      beginPath(this: CanvasRenderingContext2D) {
+        pieces = [];
+        beginPath.call(this);
+      },
+      stroke(this: CanvasRenderingContext2D) {
+        seen.pieces += pieces.length;
+        seen.shortest = Math.min(seen.shortest, ...pieces);
+        Reflect.apply(stroke, this, []);
+      },
       moveTo(this: CanvasRenderingContext2D, x: number, y: number) {
         at = [x, y];
         moveTo.call(this, x, y);

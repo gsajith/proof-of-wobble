@@ -8,7 +8,6 @@ import {
   rounded,
   shapeOf,
   unbroken,
-  type Arrow,
   type Place,
   type Shape,
 } from "./line";
@@ -27,8 +26,10 @@ const SMOOTHING_MS = 40;
  * at full size it would hide the shape of the flip.
  */
 const PUSH_SHARE = 0.15;
-const LINE_WIDTH = 34;
-const ARROW: Arrow = { length: 40, flare: 10 };
+/** The same for the signal, the checkmark and the X. */
+const LINE_WIDTH = 40;
+/** How long the pointed head is. */
+const POINT = 40;
 /** Shares of the screen's width: where the signal's head starts, and where it stops and the line scrolls. */
 const HEAD_START = 0.19;
 const HEAD_STOP = 0.85;
@@ -182,23 +183,23 @@ export function createSignalGraph(canvas: HTMLCanvasElement): SignalGraph {
 
   function drawLine(width: number, height: number) {
     if (!from) {
-      if (line === "signal") drawPaths(ctx, [signalPath(width, height)], LINE_WIDTH, ARROW);
-      else drawShape(ctx, shape(width, height));
+      if (line === "signal") drawPaths(ctx, [signalPath(width, height)], LINE_WIDTH, POINT);
+      else drawShape(ctx, shape(width, height), LINE_WIDTH);
     } else if (reducedMotion.matches) {
       // One fades out before the other fades in, so they never show through each other.
-      drawShape(ctx, moved() < 0.5 ? from.shape : shape(width, height));
-      // Faded as a whole. The line and its arrow overlap, which would show if each were see-through.
+      drawShape(ctx, moved() < 0.5 ? from.shape : shape(width, height), LINE_WIDTH);
+      // Faded as a whole. The line and its point overlap, which would show if each were see-through.
       ctx.save();
       ctx.globalCompositeOperation = "destination-out";
       ctx.globalAlpha = 1 - Math.abs(1 - 2 * moved());
       ctx.fillRect(0, 0, width, height);
       ctx.restore();
     } else {
-      drawShape(ctx, between(from.shape, shape(width, height), eased()));
+      drawShape(ctx, between(from.shape, shape(width, height), eased()), LINE_WIDTH);
     }
   }
 
-  /** Where a height of the signal is on the canvas. The arrow stays clear of the word and the edge. */
+  /** Where a height of the signal is on the canvas. The line stays clear of the word and the edge. */
   function levels(height: number) {
     const top = height * WORD_SHARE;
     const reach = (height - top) / 2 - 35;
@@ -221,25 +222,23 @@ export function createSignalGraph(canvas: HTMLCanvasElement): SignalGraph {
 
   /** The line's shape once it has stopped moving to it. */
   function shape(width: number, height: number): Shape {
-    if (line === "signal") return unbroken(rounded(signalPath(width, height)), LINE_WIDTH, ARROW);
+    if (line === "signal") return unbroken(rounded(signalPath(width, height)), POINT);
     if (isResult(line)) {
       const top = height * WORD_SHARE_WITH_RESULT;
-      // The stroke scales with the mark, so its corners never leave the canvas on a short screen.
       const size = Math.min(width * 0.92, (height - top) * 0.95);
       const at = (x: number, y: number): Place => [
         width / 2 + (x - 0.5) * size,
         (height + top) / 2 + 4 + (y - 0.5) * size,
       ];
-      const stroke = size * 0.2;
       return line === "check"
-        ? shapeOf([at(0.12, 0.53), at(0.4, 0.81)], [at(0.4, 0.81), at(0.9, 0.19)], stroke)
-        : shapeOf([at(0.2, 0.2), at(0.8, 0.8)], [at(0.2, 0.8), at(0.8, 0.2)], stroke);
+        ? shapeOf([at(0.12, 0.53), at(0.4, 0.81)], [at(0.4, 0.81), at(0.9, 0.19)])
+        : shapeOf([at(0.2, 0.2), at(0.8, 0.8)], [at(0.2, 0.8), at(0.8, 0.2)]);
     }
     const y = levels(height)(1);
-    // The arrow is there too, past the right edge.
-    const end = width + ARROW.length + 5;
-    if (line === "ground") return unbroken([[-LINE_WIDTH, y], [end, y]], LINE_WIDTH, ARROW);
-    return shapeOf([[-LINE_WIDTH, y], [width * 0.36, y]], [[width * 0.64, y], [end, y]], LINE_WIDTH, ARROW);
+    // The point is there too, past the right edge.
+    const end = width + POINT + 5;
+    if (line === "ground") return unbroken([[-LINE_WIDTH, y], [end, y]], POINT);
+    return shapeOf([[-LINE_WIDTH, y], [width * 0.36, y]], [[width * 0.64, y], [end, y]], POINT);
   }
 
   /** Changes what is on screen, moving from what is there now. */

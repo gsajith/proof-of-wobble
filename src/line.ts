@@ -2,12 +2,6 @@
 
 export type Place = readonly [x: number, y: number];
 
-export interface Arrow {
-  length: number;
-  /** How far its corners stick out past the line. */
-  flare: number;
-}
-
 /** One straight piece of the line. */
 interface Piece {
   length: number;
@@ -23,11 +17,9 @@ export interface Shape {
   /** Where the first half ends and where the second begins. The same place on an unbroken line. */
   joints: readonly [Place, Place];
   halves: readonly [Piece[], Piece[]];
-  width: number;
-  arrow: Arrow;
+  /** How long the point at its right end is. 0 is an end cut square. */
+  point: number;
 }
-
-export const NO_ARROW: Arrow = { length: 0, flare: 0 };
 
 const PIECES = 60;
 /** Points closer than this are dropped, because WebKit leaves a wedge of the line empty at them. */
@@ -65,17 +57,16 @@ const pieces = (path: readonly Place[]): Piece[] => {
 };
 
 /** A shape from the paths of its two halves. */
-export const shapeOf = (first: Place[], second: Place[], width: number, arrow = NO_ARROW): Shape => ({
+export const shapeOf = (first: Place[], second: Place[], point = 0): Shape => ({
   joints: [first.at(-1)!, second[0]!],
   halves: [pieces(first), pieces(second)],
-  width,
-  arrow,
+  point,
 });
 
 /** A shape from one unbroken path, halved at its middle. */
-export function unbroken(path: Place[], width: number, arrow: Arrow): Shape {
+export function unbroken(path: Place[], point: number): Shape {
   const places = evenly(path, PIECES * 2);
-  return shapeOf(places.slice(0, PIECES + 1), places.slice(PIECES), width, arrow);
+  return shapeOf(places.slice(0, PIECES + 1), places.slice(PIECES), point);
 }
 
 /** The shape between two others: `a` at 0, `b` at 1, and a little beyond either is fine. */
@@ -91,11 +82,7 @@ export function between(a: Shape, b: Shape, t: number): Shape {
   return {
     joints: [mixPlace(a.joints[0], b.joints[0], t), mixPlace(a.joints[1], b.joints[1], t)],
     halves: [half(0), half(1)],
-    width: mix(a.width, b.width, t),
-    arrow: {
-      length: Math.max(0, mix(a.arrow.length, b.arrow.length, t)),
-      flare: Math.max(0, mix(a.arrow.flare, b.arrow.flare, t)),
-    },
+    point: Math.max(0, mix(a.point, b.point, t)),
   };
 }
 
@@ -126,36 +113,40 @@ export function rounded(path: readonly Place[]): Place[] {
 }
 
 /** Draws a shape in the current fill and stroke colour. */
-export function drawShape(ctx: CanvasRenderingContext2D, shape: Shape) {
-  drawPaths(ctx, paths(shape), shape.width, shape.arrow);
+export function drawShape(ctx: CanvasRenderingContext2D, shape: Shape, width: number) {
+  drawPaths(ctx, paths(shape), width, shape.point);
 }
 
-/** Draws paths as one line where they meet. The arrow is at the end of the last, along its way. */
-export function drawPaths(ctx: CanvasRenderingContext2D, paths: Place[][], width: number, arrow: Arrow) {
+/** Draws paths as one line where they meet. The last ends in a point as wide as the line, along its way. */
+export function drawPaths(ctx: CanvasRenderingContext2D, paths: Place[][], width: number, point: number) {
   const last = paths.at(-1)!;
   const tip = last.at(-1)!;
-  if (arrow.length > 1) {
-    // The arrow points from where the line was one arrow's length ago, so it turns as the line does.
+  if (point > 1) {
+    // It points from where the line was one point's length ago, so it turns as the line does.
     let back = last.length - 1;
-    while (back > 0 && distance(last[back]!, tip) < Math.max(arrow.length, width / 2)) back--;
+    while (back > 0 && distance(last[back]!, tip) < Math.max(point, width / 2)) back--;
     const angle = Math.atan2(tip[1] - last[back]![1], tip[0] - last[back]![0]);
-    const at = (along: number, across: number): Place => [
-      tip[0] - along * Math.cos(angle) - across * Math.sin(angle),
-      tip[1] - along * Math.sin(angle) + across * Math.cos(angle),
-    ];
-    const half = width / 2 + arrow.flare;
-    // The line ends inside the arrow, where the arrow is still wider, so no gap shows between them.
-    const depth = Math.max(2, (arrow.length * (arrow.flare - 1)) / half);
-    const end = at(arrow.length - depth, 0);
+    const base: Place = [tip[0] - point * Math.cos(angle), tip[1] - point * Math.sin(angle)];
     const body = last.slice(0, back + 1);
-    while (body.length > 1 && distance(body.at(-1)!, end) < width / 2) body.pop();
-    paths = [...paths.slice(0, -1), [...body, end]];
+    while (body.length > 1 && distance(body.at(-1)!, base) < width / 2) body.pop();
+    paths = [...paths.slice(0, -1), [...body, base]];
 
-    ctx.beginPath();
-    ctx.moveTo(...tip);
-    ctx.lineTo(...at(arrow.length, half));
-    ctx.lineTo(...at(arrow.length, -half));
-    ctx.fill();
+    const before = body.at(-1)!;
+    const lineAngle = Math.atan2(base[1] - before[1], base[0] - before[0]);
+    for (const side of [width / 2, -width / 2]) {
+      const corner = (angle: number, along = 0): Place => [
+        base[0] - side * Math.sin(angle) + along * Math.cos(angle),
+        base[1] + side * Math.cos(angle) + along * Math.sin(angle),
+      ];
+      // Half the point, and the wedge between it and the line where the line bends. It starts a
+      // pixel early, so no seam shows.
+      ctx.beginPath();
+      ctx.moveTo(base[0] - Math.cos(lineAngle), base[1] - Math.sin(lineAngle));
+      ctx.lineTo(...corner(lineAngle, -1));
+      ctx.lineTo(...corner(angle));
+      ctx.lineTo(...tip);
+      ctx.fill();
+    }
   }
 
   ctx.beginPath();

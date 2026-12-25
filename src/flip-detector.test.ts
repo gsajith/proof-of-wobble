@@ -53,8 +53,8 @@ function held(trace: Trace, until: number): Trace {
   return [...trace, ...Array.from({ length: count }, (_, i) => ({ ...last, time: last.time + (i + 1) * 20 }))];
 }
 
-test("no flip within 15 seconds of picking the phone up fails", () => {
-  const trace = fakes["no-flip"];
+test.each(["no-flip", "wobbly-no-flip"] as const)("no flip within 15 seconds of picking the phone up fails: %s", (name) => {
+  const trace = fakes[name];
   const failedAt = trace[trace.map(createFlipDetector()).indexOf("failed")]!.time;
   // The trace lifts the phone off the table after one second.
   expect(failedAt).toBeGreaterThan(15_900);

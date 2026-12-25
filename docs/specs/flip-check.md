@@ -54,7 +54,7 @@ A web page for iPhone. It asks the person to lay the phone on a flat surface and
 - A pass needs all of these in order: a resting start, a turn to nearly upside down, and a return to nearly screen up. Rotation-rate readings must also agree that the phone turned through that movement. A partial flip returns the detector to watching.
 - An attempt fails when 15 seconds go by without a flip after the phone leaves its resting start. Putting the phone back into a resting start resets the time, and a phone that stays on the table never fails.
 - A result shows once the screen no longer faces the floor and the phone has slowed down, so the person sees it arrive.
-- Motion explains each change: the word turns over as the phone does, and the line bends from one state's shape into the next. With reduced motion both fade instead.
+- Motion explains each change: the word turns over as the phone does, and the line bends from one state's shape into the next, always equally thick. With reduced motion both fade instead.
 - Starting values are chosen from synthetic traces, then tuned on Gautham's own flips and one or two fake attempts. They live together in one place.
 - Trace saving is a hidden aid reached with a URL parameter. The trace leaves the phone only if Gautham shares it himself.
 - A development-only URL parameter replays a trace, so the graph and checkmark can be reached in one action on a desktop. It works on Vercel's previews too. It is absent from the production build, where only real sensor readings can pass.
