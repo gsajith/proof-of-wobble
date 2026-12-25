@@ -4,8 +4,8 @@ export type Place = readonly [x: number, y: number];
 
 export interface Arrow {
   length: number;
-  /** From the middle of its base to a corner. */
-  half: number;
+  /** How far its corners stick out past the line. */
+  flare: number;
 }
 
 /** One straight piece of the line. */
@@ -27,7 +27,7 @@ export interface Shape {
   arrow: Arrow;
 }
 
-export const NO_ARROW: Arrow = { length: 0, half: 0 };
+export const NO_ARROW: Arrow = { length: 0, flare: 0 };
 
 const PIECES = 60;
 /** Points closer than this are dropped, because WebKit leaves a wedge of the line empty at them. */
@@ -94,7 +94,7 @@ export function between(a: Shape, b: Shape, t: number): Shape {
     width: mix(a.width, b.width, t),
     arrow: {
       length: Math.max(0, mix(a.arrow.length, b.arrow.length, t)),
-      half: Math.max(0, mix(a.arrow.half, b.arrow.half, t)),
+      flare: Math.max(0, mix(a.arrow.flare, b.arrow.flare, t)),
     },
   };
 }
@@ -137,14 +137,15 @@ export function drawPaths(ctx: CanvasRenderingContext2D, paths: Place[][], width
   if (arrow.length > 1) {
     // The arrow points from where the line was one arrow's length ago, so it turns as the line does.
     let back = last.length - 1;
-    while (back > 0 && distance(last[back]!, tip) < arrow.length) back--;
+    while (back > 0 && distance(last[back]!, tip) < Math.max(arrow.length, width / 2)) back--;
     const angle = Math.atan2(tip[1] - last[back]![1], tip[0] - last[back]![0]);
     const at = (along: number, across: number): Place => [
       tip[0] - along * Math.cos(angle) - across * Math.sin(angle),
       tip[1] - along * Math.sin(angle) + across * Math.cos(angle),
     ];
-    // The line ends inside the arrow, as deep as the arrow is still wider than the line.
-    const depth = arrow.length * Math.max(0, 1 - (width / 2 + 1) / arrow.half);
+    const half = width / 2 + arrow.flare;
+    // The line ends inside the arrow, where the arrow is still wider, so no gap shows between them.
+    const depth = Math.max(2, (arrow.length * (arrow.flare - 1)) / half);
     const end = at(arrow.length - depth, 0);
     const body = last.slice(0, back + 1);
     while (body.length > 1 && distance(body.at(-1)!, end) < width / 2) body.pop();
@@ -152,8 +153,8 @@ export function drawPaths(ctx: CanvasRenderingContext2D, paths: Place[][], width
 
     ctx.beginPath();
     ctx.moveTo(...tip);
-    ctx.lineTo(...at(arrow.length, arrow.half));
-    ctx.lineTo(...at(arrow.length, -arrow.half));
+    ctx.lineTo(...at(arrow.length, half));
+    ctx.lineTo(...at(arrow.length, -half));
     ctx.fill();
   }
 
@@ -163,7 +164,8 @@ export function drawPaths(ctx: CanvasRenderingContext2D, paths: Place[][], width
     const kept: Place[] = [path[0]!];
     for (const place of path) if (distance(kept.at(-1)!, place) >= CLOSEST) kept.push(place);
     const end = path.at(-1)!;
-    while (kept.length > 1 && distance(kept.at(-1)!, end) < CLOSEST) kept.pop();
+    // Twice as far, because the last piece starts halfway between the last two points.
+    while (kept.length > 1 && distance(kept.at(-1)!, end) < CLOSEST * 2) kept.pop();
     kept.push(end);
     if (!pen || distance(pen, kept[0]!) > 1) ctx.moveTo(...kept[0]!);
     for (let i = 1; i < kept.length - 1; i++) {

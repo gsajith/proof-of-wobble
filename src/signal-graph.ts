@@ -28,7 +28,7 @@ const SMOOTHING_MS = 40;
  */
 const PUSH_SHARE = 0.15;
 const LINE_WIDTH = 34;
-const ARROW: Arrow = { length: 40, half: 27 };
+const ARROW: Arrow = { length: 40, flare: 10 };
 /** Shares of the screen's width: where the signal's head starts, and where it stops and the line scrolls. */
 const HEAD_START = 0.19;
 const HEAD_STOP = 0.85;
@@ -153,8 +153,8 @@ export function createSignalGraph(canvas: HTMLCanvasElement): SignalGraph {
     // Turning the old word away can stop and go back, when its word is wanted again.
     wordOpen = clamp(wordOpen + (shownWord === word ? 1 : -1) * (elapsed / WORD_MS), 0, 1);
     if (wordOpen === 0) shownWord = word;
-    if (fontReady) drawWord(width, height);
     drawLine(width, height);
+    if (fontReady) drawWord(width, height);
     if (from || shownWord !== word || wordOpen < 1) redraw();
   }
 
@@ -165,6 +165,8 @@ export function createSignalGraph(canvas: HTMLCanvasElement): SignalGraph {
     const boxHeight = height * mix(from?.share ?? wordShare(), wordShare(), t);
     const open = Math.sin((wordOpen * Math.PI) / 2);
     const turn = calm ? 1 : mix(from?.turn ?? 1, wordTurn(), t) * open;
+    // WebKit remembers a word first drawn at no opacity as blank, and keeps drawing it blank.
+    if (calm && open === 0) return;
     ctx.font = FACE;
     const box = ctx.measureText(shownWord);
     const wide = box.actualBoundingBoxLeft + box.actualBoundingBoxRight;
@@ -183,11 +185,14 @@ export function createSignalGraph(canvas: HTMLCanvasElement): SignalGraph {
       if (line === "signal") drawPaths(ctx, [signalPath(width, height)], LINE_WIDTH, ARROW);
       else drawShape(ctx, shape(width, height));
     } else if (reducedMotion.matches) {
-      ctx.globalAlpha = 1 - moved();
-      drawShape(ctx, from.shape);
-      ctx.globalAlpha = moved();
-      drawShape(ctx, shape(width, height));
-      ctx.globalAlpha = 1;
+      // One fades out before the other fades in, so they never show through each other.
+      drawShape(ctx, moved() < 0.5 ? from.shape : shape(width, height));
+      // Faded as a whole. The line and its arrow overlap, which would show if each were see-through.
+      ctx.save();
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.globalAlpha = 1 - Math.abs(1 - 2 * moved());
+      ctx.fillRect(0, 0, width, height);
+      ctx.restore();
     } else {
       drawShape(ctx, between(from.shape, shape(width, height), eased()));
     }

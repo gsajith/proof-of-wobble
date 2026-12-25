@@ -26,7 +26,7 @@ async function open(query, { width = 390, height = 664, motion = "no-preference"
   }
   await page.goto(base + query);
   await page.waitForTimeout(300); // The fonts arrive in real time.
-  await page.clock.pauseAt(1000);
+  await page.clock.pauseAt(60_000);
   await step(page, 500);
   return page;
 }
@@ -67,7 +67,6 @@ const films = {
   "pass-slow-flip": [run("slow"), 8500, 3500],
   "pass-fast-flip": [run("fast"), 1300, 2400],
   fail: [run("no-flip"), 15_600, 2200],
-  "fail-upside-down": [run("never-back"), 1500, 2000],
   refused: ["", 0, 1400, { access: "denied" }],
   "pass-reduced-motion": [run("long-edge"), 2600, 1800, { motion: "reduce" }],
 };
@@ -107,8 +106,14 @@ async function film(name) {
 }
 
 const only = process.env.ONLY;
-await Promise.all([
-  ...Object.keys(sizes).flatMap((size) => Object.keys(states).map((name) => [name, () => shoot(size, name)])),
+const jobs = [
   ...Object.keys(films).map((name) => [name, () => film(name)]),
-].filter(([name]) => !only || only.split(",").includes(name)).map(([, start]) => start()));
+  ...Object.keys(sizes).flatMap((size) => Object.keys(states).map((name) => [name, () => shoot(size, name)])),
+].filter(([name]) => !only || only.split(",").includes(name));
+// Eight at a time: more only slow each other down.
+await Promise.all(
+  Array.from({ length: 8 }, async () => {
+    for (let job = jobs.shift(); job; job = jobs.shift()) await job[1]();
+  }),
+);
 await browser.close();
