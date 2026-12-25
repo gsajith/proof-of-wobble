@@ -143,7 +143,9 @@ export function startPage(
   function watch(source: MotionSource, ended: AbortSignal) {
     const trace: Trace = [];
     const detect = createFlipDetector();
-    let progress: FlipProgress | undefined;
+    // Before the first reading, so the page stops asking for access as soon as it has it.
+    let progress: FlipProgress = "waiting for rest";
+    show(progress);
     const timeout = setTimeout(() => endAttempt("unsupported"), FIRST_READING_TIMEOUT_MS);
     const stop = source.listen((reading) => {
       if (trace.length === 0) clearTimeout(timeout);

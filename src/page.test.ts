@@ -101,6 +101,14 @@ test("a browser without motion events is sent to a phone, with no Start button",
   expect(button()).toBeUndefined();
 });
 
+test("the page asks for the resting start as soon as access is granted, before any reading", async () => {
+  open(byHand().source);
+  element("button").click();
+  expect(message()).toMatch(/allow/i);
+  await settle();
+  expect(message()).toMatch(/keep it still/);
+});
+
 test("a browser that sends no readings is sent to a phone", async () => {
   const source = replay([]);
   open(source);
