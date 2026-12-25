@@ -3,14 +3,17 @@ import { fakes, flips } from "./synthetic-traces";
 
 const traces: Record<string, Trace> = { ...flips, ...fakes };
 
-/** A motion source that plays the named trace at its recorded speed. For development only. */
-export function replay(name: string): MotionSource {
+/**
+ * A motion source that plays the named trace at its recorded speed, with its first `skipMs` at once.
+ * For development and previews only.
+ */
+export function replay(name: string, skipMs = 0): MotionSource {
   const trace = traces[name];
   if (!trace) throw new Error(`No trace "${name}". Choose one of: ${Object.keys(traces).join(", ")}`);
   return {
     requestAccess: async () => "granted",
     listen(onReading) {
-      const start = performance.now();
+      const start = performance.now() - skipMs;
       let next = 0;
       const timer = setInterval(() => {
         const played = performance.now() - start;

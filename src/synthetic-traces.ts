@@ -148,5 +148,7 @@ export const fakes = {
     { ms: 600, turn: overLongEdge },
     { ms: 1000 },
   ]),
+  // Fails, because the 15 seconds run out.
+  "no-flip": synthesize([lie(1000), lift, { ms: 17_000 }]),
   "left-upside-down": synthesize([lie(1000), ...turnedOver(overLongEdge), lie(3500)]),
 };

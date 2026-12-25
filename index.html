@@ -23,7 +23,12 @@
         <button id="save" class="quiet" type="button" hidden>Save trace</button>
         <p id="save-result" role="status"></p>
       </div>
-      <button id="button" type="button" hidden></button>
+      <div id="action" hidden>
+        <button id="button" type="button"></button>
+        <!-- An unseen switch over the button. iPhones tick when a finger flips a switch, and a page
+             has no other way to a haptic. Its click goes on to the button. -->
+        <input id="haptic" type="checkbox" switch aria-hidden="true" tabindex="-1" />
+      </div>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

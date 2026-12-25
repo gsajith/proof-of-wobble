@@ -23,11 +23,13 @@ const limits = {
   upsideDownDegrees: 140,
   /** Degrees turned from the resting start. At most this many is screen up again. */
   screenUpDegrees: 45,
+  /** How long a person has for the flip, from picking the phone up. */
+  flipMs: 15_000,
   /** How long acceleration is smoothed over. Longer hides more of a shake but lags a fast flip. */
   smoothingMs: 50,
 };
 
-export type FlipProgress = "waiting for rest" | "watching" | "upside down" | "passed";
+export type FlipProgress = "waiting for rest" | "watching" | "upside down" | "passed" | "failed";
 
 /**
  * Gravity's direction with the screen up, or nothing while the phone is tilted too far to tell. Only
@@ -48,6 +50,8 @@ export function createFlipDetector(): (reading: Reading) => FlipProgress {
   let screenUp: Axes | undefined;
   /** Gravity during the resting start. Turns are measured from it. */
   let rest: Axes | undefined;
+  /** When the phone was last in its resting start. After that it has been picked up. */
+  let restedAt = 0;
 
   // Two views of where gravity points now. Both have to agree that the phone turned over, because a
   // hard shake can point acceleration the wrong way without turning the phone.
@@ -73,7 +77,7 @@ export function createFlipDetector(): (reading: Reading) => FlipProgress {
   }
 
   return (reading) => {
-    if (progress === "passed") return progress;
+    if (progress === "passed" || progress === "failed") return progress;
     const last = previous ?? reading;
     previous = reading;
     const elapsed = reading.time - last.time;
@@ -98,8 +102,11 @@ export function createFlipDetector(): (reading: Reading) => FlipProgress {
     const now = resting(reading);
     if (now) {
       rest = now;
+      restedAt = reading.time;
       carried = now;
       progress = "watching";
+    } else if (rest && reading.time - restedAt > limits.flipMs) {
+      progress = "failed";
     }
     return progress;
   };
