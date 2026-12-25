@@ -122,6 +122,8 @@ const flipThenHold = (turn: Axes) =>
 export const flips = {
   "long-edge": synthesize([lie(1000), ...turnAndBack(overLongEdge, 600, 250)]),
   "short-edge": synthesize([lie(1000), ...turnAndBack(overShortEdge, 700, 250)]),
+  "long-edge-left": synthesize([lie(1000), ...turnAndBack(back(overLongEdge), 600, 250)]),
+  "short-edge-back": synthesize([lie(1000), ...turnAndBack(back(overShortEdge), 700, 250)]),
   slow: synthesize([lie(1000), ...turnAndBack(overLongEdge, 4000, 1000)]),
   fast: synthesize([lie(1000), ...turnAndBack(back(overLongEdge), 300, 80)]),
   "put-down-halfway": synthesize([

@@ -7,7 +7,8 @@ import { drawPhone } from "./phone-drawing";
 import { look } from "./print-settings";
 import { clamp, easeInOut, easeWithWobble, INK, isResult, type Line, type SignalGraph } from "./signal-graph";
 import { add, scale } from "./vector";
-import { drawWordIn, whenWordFontLoads } from "./word";
+import { drawTurnedWord, drawWordIn, whenWordFontLoads } from "./word";
+import { followWordTurn } from "./word-turn";
 
 const PAPER = "#ff5226";
 const GRAVITY = 9.81;
@@ -92,6 +93,8 @@ export function createPrint(canvas: HTMLCanvasElement, card: Card): SignalGraph 
   let follow = followAttitude();
   let attitude: Attitude = LYING;
   let shown = { ...LYING, lift: 0 };
+  let turnWord = followWordTurn();
+  let wordTurn = turnWord(LYING, 0);
   /** 1 is the whole phone, 0 is gone. */
   let phoneOpen = 1;
 
@@ -250,6 +253,8 @@ export function createPrint(canvas: HTMLCanvasElement, card: Card): SignalGraph 
       held: attitude.held,
       lift: mix(shown.lift, attitude.held ? 1 : 0, calm ? 1 : 1 - Math.exp(-elapsed / 130)),
     };
+    // From the same pose as the small phone, so the two always agree.
+    wordTurn = turnWord(shown, elapsed);
     if (phoneOpen > 0) {
       const size = radius * 2 * look.phoneSize * easeInOut(phoneOpen);
       const view = { lift: shown.lift, follow: look.phoneFollow, camera: look.phoneCamera };
@@ -267,19 +272,22 @@ export function createPrint(canvas: HTMLCanvasElement, card: Card): SignalGraph 
     if (last || moving || shownWord !== word || wordOpen < 1 || (isResult(line) && result < 1)) redraw();
   }
 
-  /** The word turns over with the phone. On the card it makes room for VERIFIED above it. */
+  /** The word turns over with the phone, around the same axis. On the card it makes room for VERIFIED above it. */
   function drawWord(width: number, height: number) {
     const calm = reducedMotion.matches;
     const open = Math.sin((wordOpen * Math.PI) / 2);
     // WebKit remembers a word first drawn at no opacity as blank, and keeps drawing it blank.
     if (calm && open === 0) return;
-    const turn = calm ? 1 : (isResult(line) ? 1 : clamp(shown.up.z, -1, 1)) * open;
+    const turn = calm ? 1 : open;
     const room = height * 0.38 * card.opened();
     const box = { x: width / 2, width: width - 2 * card.margin() };
     ctx.save();
     if (calm) ctx.globalAlpha = open;
     if (room > 1) drawWordIn(ctx, "VERIFIED", { ...box, y: (room - 8) / 2, height: Math.max(1, room - 8), turn: 1 });
-    drawWordIn(ctx, shownWord, { ...box, y: (height + room) / 2, height: height - room, turn });
+    const place = { ...box, y: (height + room) / 2, height: height - room, turn };
+    // Lying flat, and with a result, the word is drawn as it is.
+    if (calm || isResult(line) || wordTurn.open > 0.9995) drawWordIn(ctx, shownWord, place);
+    else drawTurnedWord(ctx, shownWord, place, wordTurn);
     ctx.restore();
   }
 
@@ -290,6 +298,7 @@ export function createPrint(canvas: HTMLCanvasElement, card: Card): SignalGraph 
     trace = [];
     sign = undefined;
     follow = followAttitude();
+    turnWord = followWordTurn();
     attitude = LYING;
   }
 

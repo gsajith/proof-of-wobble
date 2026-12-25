@@ -10,7 +10,7 @@ const RADIANS = Math.PI / 180;
 /** How far a slanted view also goes round the table, as a share of its slant, to show a corner. */
 const ROUND = -0.6;
 /** How far the view is from the phone, in lengths of the phone. Nearer makes the far end smaller. */
-const DISTANCE = 2.6;
+const DISTANCE = 1.9;
 /** How far a held phone is above the table. */
 const LIFT = 0.22;
 /** The share of the phone's height that the view follows. The rest shows as the phone rising. */
