@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { followAttitude, inWorld } from "./attitude";
+import { followAttitude, inWorld, LYING, onTurnedPage } from "./attitude";
 import type { Trace } from "./motion";
 import { recordedTraces } from "./recorded-traces";
 import { fakes, flips } from "./synthetic-traces";
@@ -49,6 +49,19 @@ test("a real phone on a table is drawn flat, and one held up stands with its scr
   const pose = follow(fakes.upright).at(-1)!;
   expect(inWorld({ x: 0, y: 1, z: 0 }, pose).z).toBeGreaterThan(0.95);
   expect(inWorld({ x: 0, y: 0, z: 1 }, pose).y).toBeLessThan(-0.95);
+});
+
+test("a clock that goes back, as when the sensors follow a trace, leaves the phone screen up", () => {
+  const attitude = followAttitude();
+  for (const reading of fakes.rest) attitude(reading);
+  expect(attitude({ ...fakes.rest[0]!, time: 0 }).up.z).toBeGreaterThan(0.99);
+});
+
+test("on a page turned on its side the phone lies on its side", () => {
+  // At 90 degrees the phone's right edge is up on the page. At 270 its left edge is.
+  for (const [angle, up] of [[0, 0], [90, 1], [270, -1]] as const) {
+    expect(inWorld({ x: 1, y: 0, z: 0 }, onTurnedPage(LYING, angle)).y).toBeCloseTo(up);
+  }
 });
 
 test("a hard shake doesn't turn the phone over", () => {

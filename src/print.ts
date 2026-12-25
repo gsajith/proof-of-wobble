@@ -1,4 +1,4 @@
-import { followAttitude, LYING, squared, type Attitude } from "./attitude";
+import { followAttitude, LYING, onTurnedPage, squared, type Attitude } from "./attitude";
 import type { Card } from "./card";
 import { screenSide } from "./flip-detector";
 import { clamp, easeInOut, easeWithWobble, mix } from "./ease";
@@ -258,12 +258,13 @@ export function createPrint(canvas: HTMLCanvasElement, card: Card): SignalGraph 
       held: attitude.held,
       lift: mix(shown.lift, attitude.held ? 1 : 0, calm ? 1 : 1 - Math.exp(-elapsed / 130)),
     };
+    const pose = onTurnedPage(shown, screen.orientation?.angle);
     // From the same pose as the small phone, so the two always agree.
-    wordTurn = turnWord(shown, elapsed);
+    wordTurn = turnWord(pose, elapsed);
     if (phoneOpen > 0) {
       const size = radius * 2 * look.phoneSize * easeInOut(phoneOpen);
       const view = { lift: shown.lift, follow: look.phoneFollow, camera: look.phoneCamera };
-      drawPhone(ctx, middle, size, shown, view, { ink: INK, paper: PAPER });
+      drawPhone(ctx, middle, size, pose, view, { ink: INK, paper: PAPER });
     }
     if (line === "check" || line === "cross") drawMark(middle, radius, line, calm ? 1 : clamp((result - 0.15) / 0.85, 0, 1));
 

@@ -1,7 +1,7 @@
 /* The page is a card that fills the screen until a pass, with the button in front of it. */
 :root {
-  /* What the button takes at the bottom of the screen. */
-  --button-room: calc(80px + max(20px, env(safe-area-inset-bottom)));
+  /* What the button, and Save trace over it, take at the bottom of the screen. */
+  --button-room: calc(80px + var(--trace-room, 0px) + max(20px, env(safe-area-inset-bottom)));
 }
 #card {
   position: absolute;
@@ -241,7 +241,7 @@
 
 @media (orientation: landscape) and (max-height: 500px) {
   :root {
-    --button-room: calc(64px + max(20px, env(safe-area-inset-bottom)));
+    --button-room: calc(64px + var(--trace-room, 0px) + max(20px, env(safe-area-inset-bottom)));
   }
   #card {
     display: grid;

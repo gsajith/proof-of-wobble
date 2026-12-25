@@ -1,3 +1,4 @@
+import { clamp } from "./ease";
 import { limits, screenSide } from "./flip-detector";
 import type { Axes, Reading } from "./motion";
 import { add, afterTurn, angleBetween, cross, dot, length, scale } from "./vector";
@@ -36,7 +37,7 @@ export function followAttitude(): (reading: Reading) => Attitude {
 
   return (reading) => {
     const { time, acceleration, rotationRate } = reading;
-    const elapsed = last ? Math.min(100, time - last.time) : 0;
+    const elapsed = last ? clamp(time - last.time, 0, 100) : 0;
     const known = sign !== undefined;
     sign ??= screenSide(acceleration)?.z;
     if (sign === undefined) return LYING;
@@ -58,6 +59,12 @@ export function followAttitude(): (reading: Reading) => Attitude {
     last = reading;
     return { up, ahead, held: time - movedAt < limits.restMs };
   };
+}
+
+/** The same pose seen from a page that is turned on the phone by `angle`, as in screen.orientation.angle. */
+export function onTurnedPage({ up, ahead }: Pick<Attitude, "up" | "ahead">, angle = 0) {
+  const turn = (angle * Math.PI) / 180;
+  return { up, ahead: add(scale(ahead, Math.cos(turn)), scale(cross(ahead, up), Math.sin(turn))) };
 }
 
 /** A point on the phone's axes, in the world: x to the right, y ahead and z up. */

@@ -92,6 +92,17 @@ test.concurrent("going again before the zoom begins leaves the page whole", asyn
   expect(await cardWidth(page)).toBe(1);
 });
 
+test.concurrent("Save trace covers neither the instruction nor the card", async () => {
+  const page = await open("trace&tune&wait=0&zoom=0.3&replay=long-edge");
+  const edge = (id: string, side: "top" | "bottom") =>
+    page.evaluate(([id, side]) => document.getElementById(id)!.getBoundingClientRect()[side], [id, side] as const);
+  await tapButton(page);
+  await page.getByText("Pick it up").waitFor();
+  expect(await edge("instruction", "bottom")).toBeLessThanOrEqual(await edge("save", "top"));
+  await page.waitForFunction(() => document.getElementById("card")!.style.getPropertyValue("--open") === "1");
+  expect(await edge("card", "bottom")).toBeLessThanOrEqual(await edge("save", "top"));
+});
+
 test.concurrent("a fail has no card", async () => {
   const page = await open("tune&countdown=5&wait=0&replay=no-flip");
   await tapButton(page);

@@ -80,10 +80,10 @@ A web page for iPhone. It greets the person with HELLO and a Start button. After
 ## Testing decisions
 
 - Tests check outside behavior: a trace goes in and a result comes out. They do not check internal angles or intermediate counters.
-- There is one unit-test seam, the flip detector fed with traces. The repo has no existing tests to follow.
+- The unit tests feed traces to the flip detector and to what follows the phone for the drawing: the small phone's pose, the word's turn and the card's tilt. They check axes and directions, not whether it looks right.
 - Passing traces: a flip over the long edge, one over the short edge, a slow one and a fast one.
 - Traces that must not pass: a phone at rest, a lift and return without a flip, a partial flip, a shake, and a phone turned upside down and left there. The last one runs out of time, and fails once it is turned back.
-- The graph and checkmark are checked by replaying traces in a desktop browser. They get no unit tests.
+- Tests in a real browser replay traces on the page. They check the sweep against the clock, and the card after a pass. The look itself is judged by eye.
 - One test replays a flip and a fail in headless Chrome at four page sizes and fails if anything is drawn in the canvas's bottom row, because a canvas cuts off what is past its edge without a sign.
 - Every iPhone browser draws with WebKit, and CI has only Chrome. Faults that only WebKit shows are tested by their cause: the word drawn before its font, and the word first drawn at no opacity. Before showing drawing changes, run the canvas tests with `WEBKIT=1` and look at them in WebKit at 3x: `scripts/film.mjs` shoots every state and films every transition.
 - No agent can test phone sensors in a desktop browser. Gautham checks sensor work on his own iPhone at https://proof-of-wobble.vercel.app after each merge, because that address serves `main`.

@@ -84,6 +84,9 @@ export function createCard(): Card {
   controls.append(element("trace"), element("action"));
   const edges = Array.from({ length: EDGES }, () => Object.assign(document.createElement("div"), { className: "edge" }));
   main.append(space, shadow, ...edges, card, controls);
+  new ResizeObserver(() => {
+    document.documentElement.style.setProperty("--trace-room", `${element("action").offsetTop}px`);
+  }).observe(controls);
 
   let wait: ReturnType<typeof setTimeout> | undefined;
   let isOpen = false;
@@ -120,8 +123,8 @@ export function createCard(): Card {
     const arc = calm ? 0 : Math.sin(Math.PI * open);
     const back = 36 * arc;
     const float = calm ? 0 : 4 * open * Math.sin((now / FLOAT_MS) * Math.PI * 2);
-    /** The height above the button. On a short screen it holds the card back. */
-    const free = controls.offsetTop + element("action").offsetTop;
+    /** The height above the controls. On a short screen it holds the card back. */
+    const free = controls.offsetTop;
     const size = mix(1, Math.min(look.cardSize, (free - 24) / main.clientHeight), open);
     const rise = ((free - main.clientHeight) / 2 + 6) * open;
 
@@ -180,12 +183,16 @@ export function createCard(): Card {
     raised.style.opacity = String(calm ? Number(progress === 1) : lit);
     if (progress === 1) emboss.draw({ x: leanX, y: leanY }, light);
     if (progress !== before) zoomed();
+    // With reduced motion an open card stands still, and `inked` asks for a frame when it has to change.
+    if (calm && progress === 1) return;
     if (progress > 0 || isOpen) step();
     else details.replaceChildren();
   }
   function step() {
     frame ||= requestAnimationFrame(move);
   }
+
+  reducedMotion.addEventListener("change", step);
 
   function setOpen(next: boolean) {
     clearTimeout(wait);
@@ -235,6 +242,7 @@ export function createCard(): Card {
         width: `${radius * 2}px`,
         height: `${radius * 2}px`,
       });
+      if (isOpen) step();
     },
     lean(reading) {
       tilt.add(reading);
