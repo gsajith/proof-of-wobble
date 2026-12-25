@@ -3,7 +3,7 @@ import html from "../index.html?raw";
 import { fakes, flips } from "./synthetic-traces";
 import type { MotionSource, Reading, Trace } from "./motion";
 import { startPage } from "./page";
-import { recordings } from "./recorded-traces";
+import { recordedTraces } from "./recorded-traces";
 import { replay as replayNamed } from "./replay";
 
 const reading = (time: number): Reading => ({
@@ -168,7 +168,7 @@ test("the page asks for the resting start, then the flip, then says it passed", 
 });
 
 test("a phone held level in the hand is asked to go on a table", async () => {
-  open(replay(recordings["hand-held-level"]));
+  open(replay(recordedTraces["hand-held-level"]));
   element("start").click();
   await settle();
   expect(message()).toMatch(/on a table/);

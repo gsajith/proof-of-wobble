@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { createFlipDetector } from "./flip-detector";
 import type { Trace } from "./motion";
-import { recordings } from "./recorded-traces";
+import { recordedTraces } from "./recorded-traces";
 import { fakes, flips } from "./synthetic-traces";
 import { scale } from "./vector";
 
@@ -27,11 +27,11 @@ test.each(Object.entries(fakes))("a fake attempt does not pass: %s", (_, trace) 
 });
 
 test("a phone lying on a table is a resting start", () => {
-  expect(recordings.table.map(createFlipDetector()).at(-1)).toBe("watching");
+  expect(recordedTraces.table.map(createFlipDetector()).at(-1)).toBe("watching");
 });
 
 test("a phone held level in the hand is never a resting start", () => {
-  const progress = recordings["hand-held-level"].map(createFlipDetector());
+  const progress = recordedTraces["hand-held-level"].map(createFlipDetector());
   expect(new Set(progress)).toEqual(new Set(["waiting for rest"]));
 });
 
