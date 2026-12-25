@@ -141,6 +141,9 @@ export function createCard(): Card {
     /** The one light, in shares of the card. It is above the middle, and slides as the card turns. */
     const light = { x: 0.5 + leanY * 0.6, y: 0.3 + leanX * 0.6 };
     if (card.dataset.finish !== look.finish) card.dataset.finish = look.finish;
+    if (document.documentElement.dataset.ground !== look.ground) document.documentElement.dataset.ground = look.ground;
+    const around = !isOpen ? paper : look.ground === "dark" ? "#1a1210" : "#ffffff";
+    if (theme && theme.content !== around) theme.content = around;
     // Soft layers are half the card's size, drawn six times as large. See print.css.
     const slide = (x: number, y: number) => `translate(${x * 200}%, ${y * 200}%) scale(6)`;
     const follow = slide(light.x - 0.5, light.y - 0.5);
@@ -159,7 +162,7 @@ export function createCard(): Card {
     }
     foil.style.opacity = String(look.foil * open);
     seal.style.opacity = String(open);
-    // The button is on the card at first, and on the white ground once the card has shrunk past it.
+    // The button is on the card at first, and on the ground behind it once the card has shrunk past it.
     controls.classList.toggle("off-card", open > 0.35);
     // The card has no room for the message, so the drawing grows into its place.
     const message = element("message");
@@ -183,7 +186,6 @@ export function createCard(): Card {
     clearTimeout(wait);
     isOpen = next;
     document.documentElement.classList.toggle("carded", next);
-    if (theme) theme.content = next ? "#ffffff" : paper;
     lastFrame = performance.now();
     step();
   }

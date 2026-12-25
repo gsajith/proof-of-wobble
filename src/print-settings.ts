@@ -30,12 +30,14 @@ export const look = {
   /** The most the card turns against the phone, in degrees. */
   tilt: 20,
   /** In pixels. */
-  thickness: 26,
-  finish: "holo" as Finish,
+  thickness: 8,
+  finish: "streak" as Finish,
+  /** What is behind the card. */
+  ground: "dark" as "dark" | "white",
   foil: 0.75,
   sparkle: 0.6,
-  glare: 0.7,
-  shadow: 0.35,
+  glare: 0.55,
+  shadow: 0.7,
   /** The black ink looks raised where the glare crosses it. */
   emboss: true,
   embossStrength: 1,
@@ -48,8 +50,9 @@ export const tunableLook: Tunable<typeof look> = {
       label: "Finish",
       name: "finish",
       key: "finish",
-      options: { holo: "Holo card", seal: "Holo seal only", ink: "Holo seal and ink", gold: "Gold card", streak: "Plain streak" },
+      options: { streak: "Plain streak", holo: "Holo card", seal: "Holo seal only", ink: "Holo seal and ink", gold: "Gold card" },
     },
+    { label: "Ground", name: "ground", key: "ground", options: { dark: "Dark", white: "White" } },
   ],
   sliders: [
     { label: "Rings", name: "rings", key: "rings", min: 3, max: 10, step: 1 },

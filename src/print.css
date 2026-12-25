@@ -36,24 +36,33 @@
   position: fixed;
   inset: 0;
   opacity: 0;
+  background: radial-gradient(circle at 50% 55%, #6b5347, #1a1210 85%);
+}
+[data-ground="white"] #space {
   background: #fff;
 }
 #shadow {
   position: absolute;
   inset: 0;
   opacity: 0;
-  background: #4a1608;
+  background: #000;
   border-radius: 40px;
-  filter: blur(22px);
+  filter: blur(24px);
   will-change: transform;
+}
+[data-ground="white"] #shadow {
+  background: rgb(74 22 8 / 0.5);
 }
 /* What shows of the card's thickness when it tilts. */
 .edge {
   position: absolute;
   inset: 0;
   visibility: hidden;
-  background: #8f220a;
+  background: #b8330f;
   will-change: transform;
+}
+[data-ground="white"] .edge {
+  background: #8f220a;
 }
 /* The card's shine. The foil and the seal are under the ink, and the light is over it. */
 #foil,
@@ -194,12 +203,19 @@
   clip-path: inset(50%);
 }
 .carded {
+  background: #1a1210;
+}
+.carded[data-ground="white"] {
   background: #fff;
 }
 #controls.off-card button {
   background: var(--paper);
   color: var(--ink);
   box-shadow: none;
+}
+
+[data-ground="dark"] #controls.off-card button:focus-visible {
+  outline-color: #fff;
 }
 
 /* The tuning controls scroll in front of the page. */

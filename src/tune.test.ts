@@ -62,10 +62,11 @@ test("with ?print every setting of the look applies at once and survives a reloa
     input(name).dispatchEvent(new Event("change"));
   }
   for (const { name } of tunableLook.switches!) input(name).click();
-  const [finish] = tunableLook.choices!;
-  const select = document.querySelector<HTMLSelectElement>(`#tune [name="${finish!.name}"]`)!;
-  select.value = "ink";
-  select.dispatchEvent(new Event("change"));
+  for (const { name, options } of tunableLook.choices!) {
+    const select = document.querySelector<HTMLSelectElement>(`#tune [name="${name}"]`)!;
+    select.value = Object.keys(options).at(-1)!;
+    select.dispatchEvent(new Event("change"));
+  }
   const changed = { ...look };
   for (const key of Object.keys(look) as (keyof typeof look)[]) expect([key, look[key]]).not.toEqual([key, defaultLook[key]]);
 
