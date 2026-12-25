@@ -201,3 +201,6 @@ noscript {
   font-size: 21px;
   line-height: 1.25;
 }
+noscript p + p {
+  margin-top: 0.6em;
+}
