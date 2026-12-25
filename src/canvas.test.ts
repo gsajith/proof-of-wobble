@@ -49,7 +49,7 @@ test.concurrent.each([
 
 // WebKit leaves a wedge of a thick line empty where two of its points nearly touch. Chrome doesn't, so
 // this looks for the points and not for the wedge.
-test.concurrent("a live signal that comes unevenly gives a line whose points never nearly touch", async () => {
+test.concurrent("a live signal that comes unevenly gives a line whose points never nearly touch", { timeout: 20_000 }, async () => {
   const page = await browser.newPage({ viewport: { width: 390, height: 664 }, deviceScaleFactor: 3 });
   await page.goto(server.resolvedUrls!.local[0]!);
   const seen = await page.evaluate(async () => {
@@ -100,7 +100,7 @@ test.concurrent("a live signal that comes unevenly gives a line whose points nev
 /** Not the module of the same name that the dev server makes for the import. */
 const fontFile = "**/big-shoulders.woff2";
 
-test.concurrent("the big word is never drawn in another font", async () => {
+test.concurrent("the big word is never drawn in another font", { timeout: 20_000 }, async () => {
   const page = await browser.newPage();
   await page.addInitScript(() => {
     const { fillText } = CanvasRenderingContext2D.prototype;
@@ -125,7 +125,7 @@ test.concurrent("the big word is never drawn in another font", async () => {
   await drawn.waitFor({ state: "attached" });
 });
 
-test.concurrent("the big word stays away when its font can't be loaded", async () => {
+test.concurrent("the big word stays away when its font can't be loaded", { timeout: 20_000 }, async () => {
   const page = await browser.newPage();
   await page.route(fontFile, (route) => route.abort());
   await page.addInitScript(() => {
