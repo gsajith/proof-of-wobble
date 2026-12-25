@@ -17,16 +17,20 @@ The phone lying flat and still, screen up, just before a flip.
 _Avoid_: Calibration, idle
 
 **Attempt**:
-One try at the flip check, from Start until the checkmark or until the person starts over.
+One try at the flip check, from Start until the checkmark or the X, or until the person starts over.
 _Avoid_: Session, run
 
 **Partial flip**:
-A movement that never turns the phone fully upside down, or never brings it back. It does not pass.
+A movement that never turns the phone fully upside down, or never brings it back. It does not pass, and does not end the attempt.
 _Avoid_: Failure, robot
 
 **Checkmark**:
 The moment that tells the person they passed the flip check and are human.
 _Avoid_: Success screen, badge
+
+**X**:
+The moment that tells the person they failed: no flip within 15 seconds of picking the phone up. It says nothing about robots.
+_Avoid_: Cross, error, rejection
 
 **Signal**:
 What the phone's motion sensors report while an attempt is under way.

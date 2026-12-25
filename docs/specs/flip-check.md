@@ -8,7 +8,7 @@ Gautham wants to show that a phone's motion sensors can work as a playful captch
 
 ## Solution
 
-A web page for iPhone. It asks the person to lay the phone on a flat surface and tap Start, then pick it up, flip it upside down and flip it back. A signal graph moves with the phone throughout. When the phone is back, a checkmark says they are human. Rules in the browser make the decision from the signal, so a phone that never flipped never gets the checkmark.
+A web page for iPhone. It asks the person to lay the phone on a flat surface and tap Start, then pick it up, flip it upside down and flip it back. A signal graph moves with the phone throughout. When the phone is back, the graph's line bends into a checkmark that says they are human. With no flip within 15 seconds of picking the phone up, it breaks into an X. Rules in the browser make the decision from the signal, so a phone that never flipped never gets the checkmark.
 
 ## User stories
 
@@ -23,9 +23,9 @@ A web page for iPhone. It asks the person to lay the phone on a flat surface and
 9. As a person who completed a flip, I want a checkmark by the time I look at the screen again, so that I know I passed.
 10. As a person who flipped the phone over either its long or its short edge, I want both to count, so that I can flip it naturally.
 11. As a person who flips slowly or quickly, I want either to count, so that I do not need to match a hidden speed.
-12. As a person who made a partial flip, I want to be able to try the flip again, so that one bad movement does not end the attempt.
+12. As a person who made a partial flip, I want to be able to try the flip again within the 15 seconds, so that one bad movement does not end the attempt.
 13. As a person in the middle of an attempt, I want to start over, so that I always have a way out.
-14. As a person who passed, I want to go again, so that I can show someone else.
+14. As a person who passed or failed, I want to go again with one tap, so that I can show someone else or try once more.
 15. As a person whose phone turns the page sideways during a flip, I want the attempt to continue, so that screen rotation does not cost me the check.
 16. As a person who left the page or locked the phone mid-attempt, I want to return to the start, so that I am not judged on a gap in the signal.
 17. As a visitor on a computer or an unsupported phone, I want to be told to open the page on a phone, so that I am not left with a dead Start button.
@@ -48,13 +48,16 @@ A web page for iPhone. It asks the person to lay the phone on a flat surface and
 - Four parts. The motion source asks for permission and emits readings. The flip detector turns readings into progress and a result. The signal graph draws readings. The page moves through its states and connects the other three.
 - A reading holds a timestamp, acceleration including gravity on three axes, and rotation rate on three axes. A trace is a list of readings. The real sensor and a replayed trace provide readings through the same interface.
 - iPhone browsers require the permission request to come directly from a tap, on an HTTPS page. The request happens in the Start tap itself, with nothing awaited before it.
-- The page states are: ready, asking permission, permission refused, unsupported, waiting for the resting start, watching for the flip, passed.
-- The flip detector is a pure module with no browser access. It takes readings in order and reports one of: waiting for the resting start, watching, upside down, passed.
+- The page states are: ready, asking permission, permission refused, unsupported, waiting for the resting start, watching for the flip, passed, failed.
+- The flip detector is a pure module with no browser access. It takes readings in order and reports one of: waiting for the resting start, watching, upside down, passed, failed.
 - The detector learns which way gravity points during the resting start and measures turns relative to that. This avoids depending on the sign convention a browser uses.
 - A pass needs all of these in order: a resting start, a turn to nearly upside down, and a return to nearly screen up. Rotation-rate readings must also agree that the phone turned through that movement. A partial flip returns the detector to watching.
+- An attempt fails when 15 seconds go by without a flip after the phone leaves its resting start. Putting the phone back into a resting start resets the time, and a phone that stays on the table never fails.
+- A result shows once the screen no longer faces the floor and the phone has slowed down, so the person sees it arrive.
+- Motion explains each change: the word turns over as the phone does, and the line bends from one state's shape into the next. With reduced motion both fade instead.
 - Starting values are chosen from synthetic traces, then tuned on Gautham's own flips and one or two fake attempts. They live together in one place.
 - Trace saving is a hidden aid reached with a URL parameter. The trace leaves the phone only if Gautham shares it himself.
-- A development-only URL parameter replays a trace, so the graph and checkmark can be reached in one action on a desktop. It is absent from the production build, where only real sensor readings can pass.
+- A development-only URL parameter replays a trace, so the graph and checkmark can be reached in one action on a desktop. It works on Vercel's previews too. It is absent from the production build, where only real sensor readings can pass.
 - The look follows the direction Gautham picked, the poster in `sketches/poster/` (ADR 0004). It is the reference for the signal graph and the checkmark. Its signal is simulated, and the build leaves it out.
 
 ## Testing decisions
@@ -62,15 +65,15 @@ A web page for iPhone. It asks the person to lay the phone on a flat surface and
 - Tests check outside behavior: a trace goes in and a result comes out. They do not check internal angles or intermediate counters.
 - There is one unit-test seam, the flip detector fed with traces. The repo has no existing tests to follow.
 - Passing traces: a flip over the long edge, one over the short edge, a slow one and a fast one.
-- Traces that must not pass: a phone at rest, a lift and return without a flip, a partial flip, a shake, and a phone turned upside down and left there.
+- Traces that must not pass: a phone at rest, a lift and return without a flip, a partial flip, a shake, and a phone turned upside down and left there. The last one fails when its time is up.
 - The graph and checkmark are checked by replaying traces in a desktop browser. They get no unit tests.
-- One test replays a flip in headless Chrome at three iPhone sizes and fails if anything is drawn in the canvas's bottom row, because a canvas cuts off what is past its edge without a sign.
-- Every iPhone browser draws with WebKit, and CI has only Chrome. Faults that only WebKit shows are tested by their cause: points on the line that nearly touch, and the word drawn before its font. Look at drawing changes in WebKit at 3x before showing them.
+- One test replays a flip and a fail in headless Chrome at three iPhone sizes and fails if anything is drawn in the canvas's bottom row, because a canvas cuts off what is past its edge without a sign.
+- Every iPhone browser draws with WebKit, and CI has only Chrome. Faults that only WebKit shows are tested by their cause: points on the line that nearly touch, and the word drawn before its font. Look at drawing changes in WebKit at 3x before showing them: `scripts/film.mjs` shoots every state and films every transition.
 - No agent can test phone sensors in a desktop browser. Gautham checks sensor work on his own iPhone at https://proof-of-wobble.vercel.app after each merge, because that address serves `main`.
 
 ## Out of scope
 
-- Detecting robots, scripted attackers, or showing a failing case (ADR 0003).
+- Detecting robots or scripted attackers (ADR 0003). A fail means only that no flip happened in time.
 - Android, and any iPhone browser other than Safari and Chrome (ADR 0002).
 - A server, a trained model, accounts and collecting anyone's signals.
 - The two later phases below.
@@ -88,10 +91,10 @@ The answers do not settle these. Each is the simplest reading, and Gautham can o
 1. "Upside down" means the screen faces the floor, not the phone turned head to toe while still facing the person.
 2. The phone passes once it is screen up again, in the hand or on the surface. It does not have to be put back down.
 3. Both flip directions and both edges count.
-4. There is no time limit and no failure screen. A missed flip leaves the page watching, with a way to start over.
+4. Gautham set a time limit on 2026-12-24: no flip within 15 seconds of picking the phone up is a fail. Until then a missed flip leaves the page watching.
 5. "Fake attempts" for tuning means movements by hand that are not flips, such as a shake or a partial flip.
 6. The page sends no signals anywhere and has no analytics.
-7. No sound is required. iPhone browsers offer no dependable vibration for web pages, so nothing relies on it.
+7. No sound is required. Nothing relies on vibration either. An iPhone ticks only when a finger lands on a switch control, so an unseen one covers the button. A pass comes from the sensors, so it can't tick there.
 8. The page is in English and is a standalone demo, not a widget other sites can embed.
 9. The page is public at its Vercel address but is not launched or promoted. If that changes, run `/seo-audit` first.
 10. The test traces of Gautham's hand are committed to this public repo. They hold only motion numbers and times.

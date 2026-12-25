@@ -8,7 +8,8 @@ const params = new URLSearchParams(location.search);
 const options = { canSaveTrace: params.has("trace") };
 
 // On the dev server and on Vercel's previews, ?replay=<name> plays one of the traces named in
-// replay.ts, such as ?replay=fast. &skip=14 plays its first 14 seconds at once, and &tap waits for a tap on Start.
+// replay.ts, such as ?replay=fast. &skip=14 plays its first 14 seconds at once, and &tap waits for
+// a tap on Start.
 // The production build drops all of it, so only real readings can pass.
 const replayed = import.meta.env.MODE !== "production" ? params.get("replay") : null;
 if (replayed) {
