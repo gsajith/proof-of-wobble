@@ -8,7 +8,7 @@ Gautham wants to show that a phone's motion sensors can work as a playful captch
 
 ## Solution
 
-A web page for iPhone. It greets the person with HELLO and a Start button. After the tap it asks them to lay the phone on a table, then pick it up, flip it upside down and flip it back. A signal graph moves with the phone throughout. When the phone is back, the graph's line bends into a checkmark that says they are human. With no flip within 15 seconds of picking the phone up, it breaks into an X. Rules in the browser make the decision from the signal, so a phone that never flipped never gets the checkmark.
+A web page for iPhone. It greets the person with HELLO and a Start button. After the tap it asks them to lay the phone on a table, then pick it up, flip it upside down and flip it back. A signal graph moves with the phone throughout. When the phone is back, the graph's line bends into a checkmark that says they are human. With no flip within 15 seconds of tapping Start, it breaks into an X. Rules in the browser make the decision from the signal, so a phone that never flipped never gets the checkmark.
 
 ## User stories
 
@@ -49,14 +49,15 @@ A web page for iPhone. It greets the person with HELLO and a Start button. After
 - A reading holds a timestamp, acceleration including gravity on three axes, and rotation rate on three axes. A trace is a list of readings. The real sensor and a replayed trace provide readings through the same interface.
 - iPhone browsers require the permission request to come directly from a tap, on an HTTPS page. The request happens in the Start tap itself, with nothing awaited before it.
 - The page states are: ready, asking permission, permission refused, unsupported, waiting for the resting start, watching for the flip, passed, failed.
-- The flip detector is a pure module with no browser access. It takes readings in order and reports one of: waiting for the resting start, watching, upside down, flipped, too late, passed, failed. Flipped and too late are decided but not shown yet. With it comes the share of the time that is left.
+- The flip detector is a pure module with no browser access. It takes readings in order and reports one of: waiting for the resting start, watching, upside down, flipped, too late, passed, failed. Flipped and too late are decided but not shown yet. The page keeps the time and tells the detector when it is up.
 - The detector learns which way gravity points during the resting start and measures turns relative to that. This avoids depending on the sign convention a browser uses.
 - A pass needs all of these in order: a resting start, a turn to nearly upside down, and a return to nearly screen up. Rotation-rate readings must also agree that the phone turned through that movement. A partial flip returns the detector to watching.
-- An attempt fails when 15 seconds go by without a flip after the phone leaves its resting start. Putting the phone back into a resting start resets the time, and a phone that stays on the table never fails.
-- A countdown bar on the button's bottom edge drains over those 15 seconds while the page watches for the flip. It is full again whenever the time resets, and goes when a result comes.
-- A result shows once the screen no longer faces the floor and the phone has slowed down, so the person sees it arrive. A pass is held back another 1.5 seconds, with the line still live and the countdown bar gone.
-- Motion explains each change: the word turns over as the phone does, and the line bends from one state's shape into the next, always equally thick. With reduced motion both fade instead.
+- An attempt fails with no flip within 15 seconds of tapping Start. The time runs once and nothing resets it: not the permission prompt, the resting start or putting the phone back down.
+- A countdown bar on the button's bottom edge drains over those 15 seconds at one pace, from the tap on Start. It goes when the flip is done or the time is up.
+- A result shows once the screen no longer faces the floor and the phone has slowed down, so the person sees it arrive. A pass is held back another second, with the line still live and the countdown bar gone.
+- Motion explains each change: the word turns over as the phone does, and the line bends from one state's shape into the next, always equally thick, with its end cut flat. With reduced motion both fade instead.
 - Starting values are chosen from synthetic traces, then tuned on Gautham's own flips and one or two fake attempts. They live together in one place.
+- `?tune` shows a panel, on the live page too, with the countdown's length, the pause before a pass and a raw or smooth line. Changes apply at once and stay in the URL, so a link carries them. The defaults stay in the detector's one limits object.
 - Trace saving is a hidden aid reached with a URL parameter. The trace leaves the phone only if Gautham shares it himself.
 - A development-only URL parameter replays a trace, so the graph and checkmark can be reached in one action on a desktop. It works on Vercel's previews too. It is absent from the production build, where only real sensor readings can pass.
 - The look follows the direction Gautham picked, the poster in `sketches/poster/` (ADR 0004). It is the reference for the signal graph and the checkmark. Its signal is simulated, and the build leaves it out.
@@ -92,7 +93,7 @@ The answers do not settle these. Each is the simplest reading, and Gautham can o
 1. "Upside down" means the screen faces the floor, not the phone turned head to toe while still facing the person.
 2. The phone passes once it is screen up again, in the hand or on the surface. It does not have to be put back down.
 3. Both flip directions and both edges count.
-4. Gautham set a time limit on 2026-12-24: no flip within 15 seconds of picking the phone up is a fail. Until then a missed flip leaves the page watching.
+4. Gautham set a time limit on 2026-12-24: no flip within 15 seconds is a fail. After trying it on his phone the same day, he moved the start of those seconds from picking the phone up to tapping Start.
 5. "Fake attempts" for tuning means movements by hand that are not flips, such as a shake or a partial flip.
 6. The page sends no signals anywhere and has no analytics.
 7. No sound is required. Nothing relies on vibration either. An iPhone ticks only when a finger lands on a switch control, so an unseen one covers the button. The end of the resting start and a pass come from the sensors, so they can't tick there. Where the browser lets a page vibrate, all three do.

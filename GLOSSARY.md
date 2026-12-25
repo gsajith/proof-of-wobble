@@ -29,11 +29,11 @@ The moment that tells the person they passed the flip check and are human.
 _Avoid_: Success screen, badge
 
 **X**:
-The moment that tells the person they failed: no flip within 15 seconds of picking the phone up. It says nothing about robots.
+The moment that tells the person they failed: no flip within 15 seconds of tapping Start. It says nothing about robots.
 _Avoid_: Cross, error, rejection
 
 **Countdown bar**:
-The bar that drains over the 15 seconds a person has for the flip, from picking the phone up.
+The bar that drains over the 15 seconds a person has for the flip, from the tap on Start.
 _Avoid_: Progress bar, timer
 
 **Signal**:

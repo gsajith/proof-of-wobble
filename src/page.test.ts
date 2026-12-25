@@ -31,6 +31,7 @@ const graph: SignalGraph = {
     drawn.line = line;
   },
   add: (reading) => void drawn.readings.push(reading),
+  setSmooth: () => {},
 };
 /** Lets the permission answer reach the page. */
 const settle = () => vi.advanceTimersByTimeAsync(0);
@@ -236,30 +237,75 @@ test("a phone that can vibrate does so at Start, after the resting start and on 
   vi.unstubAllGlobals();
 });
 
-test("the countdown shows only while the flip can still happen", async () => {
+const share = () => Number(element("countdown").style.getPropertyValue("--left"));
+
+/** Sends a trace at its own pace, and its last second again and again until `ms` have passed. */
+async function play(send: (trace: Trace) => void, trace: Trace, ms: number) {
+  const tail = trace.slice(-50);
+  for (let t = 0, i = 0; t < ms; t += 1000 / 60, i++) {
+    send([{ ...(trace[i] ?? tail[i % tail.length]!), time: t }]);
+    await vi.advanceTimersByTimeAsync(1000 / 60);
+  }
+}
+
+test.each([
+  ["stays on the table", fakes.rest],
+  ["is held in the hand", recordedTraces["hand-held-level"]],
+  ["is picked up and held", fakes["no-flip"]],
+  ["is put back down", fakes.partial],
+])("the attempt fails 15 seconds after the tap on Start when the phone %s", async (_, trace) => {
   const { source, send } = byHand();
-  const trace = fakes["no-flip"];
-  const share = () => Number(element("countdown").style.getPropertyValue("--left"));
+  open(source);
+  element("button").click();
+  await settle();
+  await play(send, trace, 14_900);
+  expect(shown("countdown")).toBe(true);
+  expect(message()).not.toMatch(/no flip/i);
+  await vi.advanceTimersByTimeAsync(200);
+  expect(message()).toMatch(/no flip in 15 seconds/i);
+  expect(shown("countdown")).toBe(false);
+});
+
+test("the time also runs while the browser asks for access, and a late answer changes nothing", async () => {
+  let allow = (_: "granted") => {};
+  const { source, listeners } = byHand();
+  open({ ...source, requestAccess: () => new Promise((resolve) => (allow = resolve)) }, { canSaveTrace: true });
+  element("button").click();
+  expect(shown("countdown")).toBe(true);
+  await vi.advanceTimersByTimeAsync(15_050);
+  expect(message()).toMatch(/no flip/i);
+  expect(shown("save")).toBe(false);
+  allow("granted");
+  await settle();
+  expect(listeners.size).toBe(0);
+  expect(message()).toMatch(/no flip/i);
+});
+
+test("the countdown bar falls linearly from the tap on Start, and never refills", async () => {
+  const { source, send } = byHand();
   open(source);
   expect(shown("countdown")).toBe(false);
   element("button").click();
   await settle();
-  send(trace.slice(0, 10));
-  expect(shown("countdown")).toBe(false);
-  send(trace.slice(10, 60));
-  expect(shown("countdown")).toBe(true);
   expect(share()).toBe(1);
-  send(trace.slice(60, 510));
-  expect(share()).toBeCloseTo(0.5, 1);
-  send(trace.slice(510));
-  expect(shown("countdown")).toBe(false);
+  // Picked up, half turned and put back down, which is a new resting start.
+  const start = performance.now();
+  const errors: number[] = [];
+  const measure = () => errors.push(Math.abs(share() - (1 - (performance.now() - start) / 15_000)));
+  await play((trace) => (send(trace), measure()), fakes.partial, 14_900);
+  expect(errors.length).toBeGreaterThan(800);
+  // Two frames' worth.
+  expect(Math.max(...errors)).toBeLessThan(0.0025);
+});
 
-  // It goes as soon as the flip is done, before the page says so.
+test("the countdown goes as soon as the flip is done, before the page says so", async () => {
+  const { source, send } = byHand();
+  open(source);
   element("button").click();
   await settle();
   const flip = flips["long-edge"];
   const detect = createFlipDetector();
-  const done = flip.findIndex((reading) => detect(reading).progress === "flipped");
+  const done = flip.findIndex((reading) => detect(reading) === "flipped");
   send(flip.slice(0, done));
   expect(shown("countdown")).toBe(true);
   send(flip.slice(done, done + 1));
@@ -272,7 +318,8 @@ test("a fail says why, and Go again starts a new attempt that can pass", async (
   open(source);
   element("button").click();
   await settle();
-  send(fakes["no-flip"]);
+  send(fakes["no-flip"].slice(0, 100));
+  await vi.advanceTimersByTimeAsync(15_050);
   expect(drawn.line).toBe("cross");
   expect(message()).toMatch(/no flip in 15 seconds/i);
   expect(button()).toBe("Go again");
