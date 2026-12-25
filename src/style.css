@@ -192,3 +192,15 @@ button.quiet {
     transform: none;
   }
 }
+noscript {
+  display: block;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 40px 20px;
+  font-weight: 700;
+  font-size: 21px;
+  line-height: 1.25;
+}
+noscript p + p {
+  margin-top: 0.6em;
+}
