@@ -4,7 +4,7 @@
   font-weight: 400 800;
 }
 
-/* Two colours, one word, one line. Ink on paper is 6.0:1, white on ink is 19.5:1. */
+/* Two colours. Ink on paper is 6.0:1, white on ink is 19.5:1. */
 :root {
   --paper: #ff5226;
   --ink: #140a06;
@@ -26,19 +26,17 @@ body {
   user-select: none;
 }
 main {
+  position: relative;
   height: 100%;
   max-width: 480px;
   margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
 }
 /* The canvas runs edge to edge. */
 #stage {
   flex: 1;
   min-height: 0;
   position: relative;
-  margin: 0 -20px 14px;
+  margin: 0 -20px 10px;
 }
 canvas {
   position: absolute;
@@ -59,7 +57,6 @@ canvas {
   font-weight: 700;
   font-size: 21px;
   line-height: 1.25;
-  margin-bottom: 16px;
   min-height: 2.5em;
   text-wrap: pretty;
 }
@@ -80,17 +77,6 @@ canvas {
 }
 #action {
   position: relative;
-}
-/* The button's bottom edge. The page sets --left, from 1 down to 0. */
-#countdown {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 8px;
-  background: var(--ink);
-  transform: scaleX(var(--left, 1));
-  transform-origin: left;
 }
 /* Fills the button, so every tap lands on it. It keeps its native look, or it doesn't tick. */
 #haptic {
@@ -129,7 +115,7 @@ button:active,
   filter: brightness(0.88);
 }
 button:focus-visible,
-#tune input:focus-visible {
+#tune :is(input, select):focus-visible {
   outline: 3px solid var(--ink);
   outline-offset: 3px;
 }
@@ -152,7 +138,6 @@ button.quiet {
 }
 /* The hidden aid that ?tune shows. */
 #tune {
-  margin-bottom: 12px;
   font-weight: 700;
 }
 #tune label {
@@ -179,11 +164,6 @@ button.quiet {
 @media (orientation: landscape) and (max-height: 500px) {
   main {
     max-width: none;
-    display: grid;
-    grid-template: 1fr auto auto / 3fr 2fr;
-    column-gap: 24px;
-    padding-left: env(safe-area-inset-left);
-    padding-right: max(20px, env(safe-area-inset-right));
   }
   #stage {
     grid-row: 1 / -1;
@@ -197,10 +177,6 @@ button.quiet {
   }
   #button {
     min-height: 52px;
-  }
-  #trace,
-  #action {
-    grid-column: 2;
   }
 }
 

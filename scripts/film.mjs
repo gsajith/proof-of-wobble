@@ -5,19 +5,22 @@
 // It needs Playwright's WebKit: npx playwright-core install webkit. The films need ffmpeg.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
-import { webkit } from "playwright-core";
+import { chromium, webkit } from "playwright-core";
 
 const [base, out] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const FRAME_MS = 1000 / 30;
-const browser = await webkit.launch();
+/** The films' clock, which the card shows. */
+const NOW = Date.parse("2026-12-24T20:30");
+// Headless WebKit on Linux paints 3D turns skewed, so shoot the card with CHROMIUM=1 there.
+const browser = await (process.env.CHROMIUM ? chromium : webkit).launch();
 const run = (name) => `?replay=${name}&tap`;
 
 /** Opens the page with its clock stopped. Its time then moves only through `step`. */
 async function open(query, { width = 390, height = 664, motion = "no-preference", access } = {}) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 3, reducedMotion: motion });
   page.on("pageerror", (error) => console.error(query, error.message));
-  await page.clock.install({ time: 0 });
+  await page.clock.install({ time: NOW });
   if (access) {
     await page.addInitScript((access) => {
       window.DeviceMotionEvent ??= class extends Event {};
@@ -26,7 +29,7 @@ async function open(query, { width = 390, height = 664, motion = "no-preference"
   }
   await page.goto(base + query);
   await page.waitForTimeout(300); // The fonts arrive in real time.
-  await page.clock.pauseAt(60_000);
+  await page.clock.pauseAt(NOW + 60_000);
   await step(page, 500);
   return page;
 }
@@ -47,28 +50,43 @@ const tap = (page) => page.evaluate(() => document.getElementById("haptic").clic
 const sizes = { "390x664": [390, 664], "375x553": [375, 553], "430x840": [430, 840], "844x340": [844, 340], "320x454": [320, 454] };
 /** Each state: the page to open, and how long after the tap on Start to shoot. */
 const states = {
+  "1b-asking": ["", 1500, { access: "never" }],
+  "12-refused": ["", 1500, { access: "denied" }],
+  "13-unsupported": ["", 4500, { access: "granted" }],
   "1-ready": ["", 0],
-  "2-asking": ["", 1500, { access: "never" }],
-  "3-resting-start": [run("rest"), 300],
-  "4-watching": [run("long-edge"), 1500],
-  "4b-watching-half-time": [run("no-flip"), 8500],
-  "5-upside-down": [run("long-edge"), 2250],
-  "6-passed": [run("long-edge"), 6500],
-  "7-failed": [run("no-flip"), 18_500],
-  "8-refused": ["", 1500, { access: "denied" }],
-  "9-unsupported": ["", 4500, { access: "granted" }],
-  "reduced-motion-halfway": [run("long-edge"), 1950, { motion: "reduce" }],
-  "reduced-motion-passed": [run("long-edge"), 6500, { motion: "reduce" }],
+  "2-lifted": [run("flip-then-tilt"), 1500],
+  "3-turning": [run("flip-then-tilt"), 1850],
+  "word-sideways-right": [run("long-edge"), 1740],
+  "word-sideways-left": [run("long-edge-left"), 1740],
+  "word-top-away": [run("short-edge"), 1760],
+  "word-top-near": [run("short-edge-back"), 1760],
+  "word-sideways-return": [run("long-edge"), 2690],
+  "word-end-over-end-return": [run("short-edge"), 2790],
+  "4-upside-down": [run("flip-then-tilt"), 2250],
+  "phone-flat": [run("table"), 3000],
+  "phone-face-down": [run("left-upside-down"), 4500],
+  "phone-half-lifted": [run("upright"), 1870],
+  "phone-upright": [run("upright"), 4500],
+  "5-half-time": [run("wobbly-no-flip"), 8500],
+  "6-passed": [run("flip-then-tilt"), 5000],
+  "7-zooming": [run("flip-then-tilt"), 5800],
+  "8-card": [run("flip-then-tilt"), 7300],
+  "9-card-tilted": [run("flip-then-tilt"), 8300],
+  "10-card-tilted-back": [run("flip-then-tilt"), 9900],
+  "card-right": [run("flip-then-right"), 9500],
+  "card-left": [run("flip-then-left"), 9500],
+  "card-back": [run("flip-then-back"), 9500],
+  "card-forward": [run("flip-then-forward"), 9500],
+  "11-failed": [run("wobbly-no-flip"), 16_500],
+  "reduced-motion-card": [run("flip-then-tilt"), 7300, { motion: "reduce" }],
 };
 /** Each film: the page, when after the tap it begins and how long it runs. */
 const films = {
   start: [run("rest"), 0, 1400],
   "start-with-prompt": ["", 0, 1400, { access: "never" }],
-  pass: [run("long-edge"), 1400, 4700],
-  "pass-slow-flip": [run("slow"), 8500, 5500],
-  "pass-fast-flip": [run("fast"), 1300, 4200],
-  fail: [run("no-flip"), 14_600, 2200],
-  "fail-from-wobbles": [run("wobbly-no-flip"), 13_500, 4000],
+  pass: [run("flip-then-tilt"), 0, 12_500],
+  "pass-slow-flip": [run("slow"), 8500, 8000],
+  fail: [run("wobbly-no-flip"), 12_500, 4000],
   refused: ["", 0, 1400, { access: "denied" }],
   "pass-reduced-motion": [run("long-edge"), 2600, 3500, { motion: "reduce" }],
 };

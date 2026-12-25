@@ -8,7 +8,7 @@ Gautham wants to show that a phone's motion sensors can work as a playful captch
 
 ## Solution
 
-A web page for iPhone. It greets the person with HELLO and a Start button. After the tap it asks them to lay the phone on a table, then pick it up, flip it upside down and flip it back. A signal graph moves with the phone throughout. When the phone is back, the graph's line bends into a checkmark that says they are human. With no flip within 15 seconds of tapping Start, it breaks into an X. Rules in the browser make the decision from the signal, so a phone that never flipped never gets the checkmark.
+A web page for iPhone. It greets the person with HELLO and a Start button. After the tap it asks them to lay the phone on a table, then pick it up, flip it upside down and flip it back. The signal is drawn throughout as a print, whose rings the phone's motion bends, and a sweep round them counts down the 15 seconds. When the phone is back, a checkmark in the middle of the print says they are human, and the page becomes a card that turns against the phone. With no flip within 15 seconds of tapping Start, an X shows there. Rules in the browser make the decision from the signal, so a phone that never flipped never gets the checkmark.
 
 ## User stories
 
@@ -53,24 +53,39 @@ A web page for iPhone. It greets the person with HELLO and a Start button. After
 - The detector learns which way gravity points during the resting start and measures turns relative to that. This avoids depending on the sign convention a browser uses.
 - A pass needs all of these in order: a resting start, a turn to nearly upside down, and a return to nearly screen up. Rotation-rate readings must also agree that the phone turned through that movement. A partial flip returns the detector to watching.
 - An attempt fails with no flip within 15 seconds of tapping Start. The time runs once and nothing resets it: not the permission prompt, the resting start or putting the phone back down.
-- A countdown bar on the button's bottom edge drains over those 15 seconds at one pace, from the tap on Start. It goes when the flip is done or the time is up.
-- A result shows once the screen no longer faces the floor and the phone has slowed down, so the person sees it arrive. A pass is held back another second, with the line still live and the countdown bar gone.
-- Motion explains each change: the word turns over as the phone does, and the line bends from one state's shape into the next, always equally thick, with its end cut flat. With reduced motion both fade instead.
+- The sweep round the print is the countdown. It goes round once in those 15 seconds at one pace, from the tap on Start.
+- A result shows once the screen no longer faces the floor and the phone has slowed down, so the person sees it arrive. A pass is held back another second, with the print still live.
+- Motion explains each change: the word turns as the phone does, the sweep shows the time, and the page itself becomes the card. With reduced motion the words fade and the card appears.
 - Starting values are chosen from synthetic traces, then tuned on Gautham's own flips and one or two fake attempts. They live together in one place.
-- `?tune` shows a panel, on the live page too, with the countdown's length, the pause before a pass and a raw or smooth line. Changes apply at once and stay in the URL, so a link carries them. The defaults stay in the detector's one limits object.
+- `?tune` shows a panel, on the live page too, with the countdown's length, the pause before a pass and every setting of the look. Changes apply at once and stay in the URL, so a link carries them. The defaults are in the detector's one limits object and in `src/print-settings.ts`.
 - Trace saving is a hidden aid reached with a URL parameter. The trace leaves the phone only if Gautham shares it himself.
 - A development-only URL parameter replays a trace, so the graph and checkmark can be reached in one action on a desktop. It works on Vercel's previews too. It is absent from the production build, where only real sensor readings can pass.
-- The look follows the direction Gautham picked, the poster in `sketches/poster/` (ADR 0004). It is the reference for the signal graph and the checkmark. Its signal is simulated, and the build leaves it out.
+- The look merges two of the sketches: the poster in `sketches/poster/` (ADR 0004) and look 8, the Flipprint (ADR 0007). Their signals are simulated, and the build leaves them out.
+
+### The print and the card
+
+- They are the page at `/`. `?print`, which opened them before, does nothing, so old links still work.
+- The signal is drawn as a print. Its rings are faint before Start. The sweep inks them clockwise from the top over the 15 seconds, and the phone's motion bends them where the sweep is.
+- A small phone in the middle of the print moves as the real one does. The rotation rate turns it and gravity corrects it. Nothing senses which way the phone points on the table, so the drawing slowly drifts back to straight. The screen stands for the table: a phone lying flat is drawn straight on, an edge that is lifted comes out towards the viewer, and the shadow grows as the phone rises.
+- The big word turns with the small phone and in the same direction: from side to side when the phone goes over its long edge, and from top to bottom when it goes over its short edge. A diagonal flip takes the axis with the most of the turn. The word picks its axis as the flip begins, and again on the way back.
+- On a pass, plain rings close the rest of the circle and the checkmark takes the small phone's place. On a fail, the X does.
+- One second after a pass the page itself shrinks and tips back until it is the card. It gains VERIFIED, the verification number, and the date and time of the pass. The drawing grows into the room of the message, which only says how many seconds the pass took. The words, the rings and the number keep to one margin. The ground behind the card is dark, and the tuning panel can make it white.
+- The card has a visible edge and a shadow, and turns against the phone. That comes from the same readings as the flip, so replayed traces show it too. The tilt counts from how the phone is held when the zoom ends, and a new way of holding it becomes the middle over about 20 seconds.
+- Side to side turns the card around its vertical axis alone, and back and forward around its horizontal axis alone. A small stray turn around the other axis is left out.
+- One light follows the tilt. It drives the glare, the hue and glitter of the foil, and the bright rims that make the ink look raised. Away from it the ink is flat black.
+- The glare is a plain white streak. The tuning panel can pick foil in its place: over the whole card, on a round seal behind a black checkmark, on the seal and the ink, or gold.
+- With reduced motion the card appears without a zoom and does not turn. The small phone still shows how the phone is held, without easing.
+- After a replayed trace, the phone's own sensors move the card.
 
 ## Testing decisions
 
 - Tests check outside behavior: a trace goes in and a result comes out. They do not check internal angles or intermediate counters.
-- There is one unit-test seam, the flip detector fed with traces. The repo has no existing tests to follow.
+- The unit tests feed traces to the flip detector and to what follows the phone for the drawing: the small phone's pose, the word's turn and the card's tilt. They check axes and directions, not whether it looks right.
 - Passing traces: a flip over the long edge, one over the short edge, a slow one and a fast one.
 - Traces that must not pass: a phone at rest, a lift and return without a flip, a partial flip, a shake, and a phone turned upside down and left there. The last one runs out of time, and fails once it is turned back.
-- The graph and checkmark are checked by replaying traces in a desktop browser. They get no unit tests.
-- One test replays a flip and a fail in headless Chrome at three iPhone sizes and fails if anything is drawn in the canvas's bottom row, because a canvas cuts off what is past its edge without a sign.
-- Every iPhone browser draws with WebKit, and CI has only Chrome. Faults that only WebKit shows are tested by their cause: points that nearly touch on the smooth line, and the word drawn before its font. The default line has a point for every reading, so WebKit can leave gaps in it. Gautham chose that on 2026-12-24 because the smooth line, still at `?line=smooth`, jumped on his phone. Before showing drawing changes, run the canvas tests with `WEBKIT=1` and look at them in WebKit at 3x: `scripts/film.mjs` shoots every state and films every transition.
+- Tests in a real browser replay traces on the page. They check the sweep against the clock, and the card after a pass. The look itself is judged by eye.
+- One test replays a flip and a fail in headless Chrome at four page sizes and fails if anything is drawn in the canvas's bottom row, because a canvas cuts off what is past its edge without a sign.
+- Every iPhone browser draws with WebKit, and CI has only Chrome. Faults that only WebKit shows are tested by their cause: the word drawn before its font, and the word first drawn at no opacity. Before showing drawing changes, run the canvas tests with `WEBKIT=1` and look at them in WebKit at 3x: `scripts/film.mjs` shoots every state and films every transition.
 - No agent can test phone sensors in a desktop browser. Gautham checks sensor work on his own iPhone at https://proof-of-wobble.vercel.app after each merge, because that address serves `main`.
 
 ## Out of scope

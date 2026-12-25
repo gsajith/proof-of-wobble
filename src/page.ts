@@ -6,7 +6,7 @@ import type { Line, SignalGraph } from "./signal-graph";
 /** How long to wait for the first reading before deciding there are no motion sensors. */
 const FIRST_READING_TIMEOUT_MS = 3000;
 
-/** Decided, but not shown yet. The page stays as it is, without the countdown. */
+/** Decided, but not shown yet. The page stays as it is. */
 type Undisclosed = "flipped" | "too late";
 type PageState = "ready" | "asking" | "refused" | "unsupported" | Exclude<FlipProgress, Undisclosed>;
 
@@ -16,6 +16,7 @@ interface Screen {
   line: Line;
   /** For screen readers, which can't read the word. */
   title: string;
+  /** What the page says under the word. A pass says how long it took. */
   instruction: string;
   button?: string;
 }
@@ -75,7 +76,7 @@ const screens: Record<PageState, Screen> = {
     word: "HUMAN",
     line: "check",
     title: "You're human",
-    instruction: "One flip, over and back.",
+    instruction: "",
     button: "Go again",
   },
   failed: {
@@ -108,7 +109,6 @@ export function startPage(
   const element = (id: string) => document.getElementById(id)!;
   const button = element("button");
   const action = element("action");
-  const countdown = element("countdown");
   const save = element("save");
   const saveResult = element("save-result");
 
@@ -116,6 +116,8 @@ export function startPage(
   const { signal } = unhook;
   let attempt: AbortController | undefined;
   let state: PageState | undefined;
+  let startedAt = 0;
+  let flippedAt = 0;
   /** What happens when the attempt's countdown runs out. */
   let timeUp = () => {};
 
@@ -135,11 +137,11 @@ export function startPage(
     // Before the text, which can change the canvas's size.
     graph.show(screen.word, screen.line);
     element("title").textContent = screen.title;
-    write("instruction", screen.instruction);
+    const seconds = ((flippedAt - startedAt) / 1000).toFixed(1);
+    write("instruction", next === "passed" ? `Passed in ${seconds} seconds.` : screen.instruction);
     write("button", screen.button ?? "");
     action.hidden = !screen.button;
     button.classList.toggle("quiet", underWay(next));
-    countdown.hidden = !underWay(next);
     const hasTrace = screen.line === "signal" || next === "passed" || next === "failed";
     save.hidden = !canSaveTrace || !hasTrace;
     if (!hasTrace) saveResult.textContent = "";
@@ -158,6 +160,7 @@ export function startPage(
     attempt?.abort();
     const current = new AbortController();
     attempt = current;
+    startedAt = performance.now();
     show("asking");
     timeUp = () => {
       endAttempt("failed");
@@ -172,17 +175,17 @@ export function startPage(
     });
   }
 
-  /** Drains the bar from now until the time is up, at one pace whatever the phone does. */
+  /** Runs the sweep from now until the time is up, at one pace whatever the phone does. */
   function countDown(ended: AbortSignal) {
     const start = performance.now();
-    const drain = () => {
+    const run = () => {
       if (ended.aborted) return;
-      const left = Math.max(0, 1 - (performance.now() - start) / limits.flipMs);
-      countdown.style.setProperty("--left", String(left));
-      if (left > 0) requestAnimationFrame(drain);
+      const gone = Math.min(1, (performance.now() - start) / limits.flipMs);
+      graph.sweep(gone);
+      if (gone < 1) requestAnimationFrame(run);
       else timeUp();
     };
-    drain();
+    run();
   }
 
   function watch(source: MotionSource, ended: AbortSignal) {
@@ -196,8 +199,9 @@ export function startPage(
       const next = detect(reading, timeIsUp);
       // Only on a change, so VoiceOver reads each message once.
       if (next !== progress) {
-        if (next === "flipped" || next === "too late") countdown.hidden = true;
-        else show(next);
+        // A pass is shown a moment after the flip is done.
+        if (next === "flipped" || (next === "passed" && progress !== "flipped")) flippedAt = performance.now();
+        if (next !== "flipped" && next !== "too late") show(next);
         // The resting start is done, or the flip is.
         if ((progress === "waiting for rest" && next === "watching") || next === "passed") tick();
       }

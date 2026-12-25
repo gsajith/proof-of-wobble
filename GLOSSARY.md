@@ -32,10 +32,6 @@ _Avoid_: Success screen, badge
 The moment that tells the person they failed: no flip within 15 seconds of tapping Start. It says nothing about robots.
 _Avoid_: Cross, error, rejection
 
-**Countdown bar**:
-The bar that drains over the 15 seconds a person has for the flip, from the tap on Start.
-_Avoid_: Progress bar, timer
-
 **Signal**:
 What the phone's motion sensors report while an attempt is under way.
 _Avoid_: Telemetry, data
@@ -43,6 +39,26 @@ _Avoid_: Telemetry, data
 **Signal graph**:
 The live drawing of the signal on screen during an attempt.
 _Avoid_: Chart, visualizer
+
+**Print**:
+The signal drawn as rings round a circle. It belongs to one flip, not to a person.
+_Avoid_: Fingerprint, biometric, ID
+
+**Sweep**:
+The edge that goes once round the print in the 15 seconds a person has for the flip, and inks the rings behind it. It is the countdown.
+_Avoid_: Countdown bar, progress ring, spinner
+
+**Card**:
+What the page becomes after a pass: an orange card that says VERIFIED HUMAN and turns against the phone.
+_Avoid_: Badge, certificate, licence
+
+**Seal**:
+The round patch of foil behind the checkmark that some of the card's finishes have. It is decoration.
+_Avoid_: Hologram, badge
+
+**Verification number**:
+The code on the card, made from the motion and the time of the pass. It is decoration, and nothing checks it.
+_Avoid_: ID, serial number, token
 
 **Trace**:
 A saved signal from one attempt, used to tune and test the flip check.
