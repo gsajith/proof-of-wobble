@@ -84,7 +84,6 @@ export function createCard(): Card {
   controls.append(element("trace"), element("action"));
   const edges = Array.from({ length: EDGES }, () => Object.assign(document.createElement("div"), { className: "edge" }));
   main.append(space, shadow, ...edges, card, controls);
-  document.documentElement.classList.add("print");
 
   let wait: ReturnType<typeof setTimeout> | undefined;
   let isOpen = false;
