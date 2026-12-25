@@ -74,4 +74,4 @@ The tests replay traces through the rules and the page. Some of them open Google
 | `&tap` | With `?replay`, waits for you to tap Start. |
 | `&skip=<seconds>` | With `?replay`, plays that much of the trace at once. |
 
-`?tune` and `?trace` work on the live page too. The production build leaves `?replay` out, so there only the phone's sensors can pass.
+`?tune` and `?trace` work on the live page too. The production build leaves `?replay` out.

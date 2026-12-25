@@ -59,7 +59,7 @@ A web page for iPhone. It greets the person with HELLO and a Start button. After
 - Starting values are chosen from synthetic traces, then tuned on Gautham's own flips and one or two fake attempts. They live together in one place.
 - `?tune` shows a panel, on the live page too, with the countdown's length, the pause before a pass and every setting of the look. Changes apply at once and stay in the URL, so a link carries them. The defaults are in the detector's one limits object and in `src/print-settings.ts`.
 - Trace saving is a hidden aid reached with a URL parameter. The trace leaves the phone only if Gautham shares it himself.
-- A development-only URL parameter replays a trace, so the graph and checkmark can be reached in one action on a desktop. It works on Vercel's previews too. It is absent from the production build, where only real sensor readings can pass.
+- A development-only URL parameter replays a trace, so the graph and checkmark can be reached in one action on a desktop. It works on Vercel's previews too. It is absent from the production build.
 - The look merges two of the sketches: the poster in `sketches/poster/` (ADR 0004) and look 8, the Flipprint (ADR 0007). Their signals are simulated, and the build leaves them out.
 
 ### The print and the card
