@@ -42,10 +42,19 @@ async function step(page, ms) {
     }
   }, ms);
 }
+/** Puts a thumb on the pad that ?thumb shows, or lifts it. */
+const thumb = (page, type) =>
+  page.evaluate((type) => {
+    const changedTouches = [{ identifier: 1, clientX: 200 }];
+    document.querySelector("#pad input").dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { changedTouches }));
+  }, type);
 const tap = (page) => page.evaluate(() => document.getElementById("haptic").click());
 
 const sizes = { "390x664": [390, 664], "375x553": [375, 553], "430x840": [430, 840], "844x340": [844, 340], "320x454": [320, 454] };
-/** Each state: the page to open, and how long after the tap on Start to shoot. */
+/**
+ * Each state: the page to open, and how long after the tap on Start to shoot. `press` puts the thumb
+ * on the pad that long after the tap, and `lift` takes it off when it is time to shoot.
+ */
 const states = {
   "1-ready": ["", 0],
   "2-asking": ["", 1500, { access: "never" }],
@@ -57,6 +66,15 @@ const states = {
   "7-failed": [run("no-flip"), 18_500],
   "8-refused": ["", 1500, { access: "denied" }],
   "9-unsupported": ["", 4500, { access: "granted" }],
+  "thumb-1-ready": ["?thumb", 0],
+  "thumb-2-resting-start": [`${run("rest")}&thumb`, 300],
+  "thumb-3-hold": [`${run("long-edge")}&thumb`, 1100],
+  "thumb-4-flip": [`${run("long-edge")}&thumb`, 1500, { press: 800 }],
+  "thumb-5-upside-down": [`${run("long-edge")}&thumb`, 2250, { press: 800 }],
+  "thumb-6-passed-held": [`${run("long-edge")}&thumb`, 6500, { press: 800 }],
+  "thumb-7-passed-lifted": [`${run("long-edge")}&thumb`, 6500, { press: 800, lift: true }],
+  "thumb-8-failed-held": [`${run("no-flip")}&thumb`, 18_500, { press: 800 }],
+  "thumb-9-tune": [`${run("long-edge")}&thumb&tune`, 1100, { tune: true }],
   "reduced-motion-halfway": [run("long-edge"), 1950, { motion: "reduce" }],
   "reduced-motion-passed": [run("long-edge"), 6500, { motion: "reduce" }],
 };
@@ -81,7 +99,15 @@ async function shoot(size, name) {
     await tap(page);
     // Access is granted in real time, before the clock moves on.
     await page.waitForTimeout(50);
-    await step(page, after);
+    const press = options?.press ?? 0;
+    await step(page, press);
+    if (press) await thumb(page, "touchstart");
+    await step(page, after - press);
+    if (options?.lift) {
+      await thumb(page, "touchend");
+      await step(page, 500);
+    }
+    if (options?.tune) await page.evaluate(() => (document.getElementById("tune").open = true));
   }
   await page.screenshot({ path: `${out}/${size}-${name}.png` });
   await page.close();
