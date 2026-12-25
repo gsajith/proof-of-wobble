@@ -64,6 +64,7 @@ A web page for iPhone. It asks the person to lay the phone on a flat surface and
 - Passing traces: a flip over the long edge, one over the short edge, a slow one and a fast one.
 - Traces that must not pass: a phone at rest, a lift and return without a flip, a partial flip, a shake, and a phone turned upside down and left there.
 - The graph and checkmark are checked by replaying traces in a desktop browser. They get no unit tests.
+- One test replays a flip in headless Chrome at three iPhone sizes and fails if anything is drawn in the canvas's bottom row, because a canvas cuts off what is past its edge without a sign.
 - No agent can test phone sensors in a desktop browser. Gautham checks sensor work on his own iPhone at https://proof-of-wobble.vercel.app after each merge, because that address serves `main`.
 
 ## Out of scope
