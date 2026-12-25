@@ -20,8 +20,8 @@ export const look = {
   phoneSize: 0.32,
   /** 1 copies the phone's tilt exactly. More shows small tilts larger. */
   phoneFollow: 1,
-  /** How high the view of the small phone is above its table, in degrees. 90 is straight down. */
-  phoneCamera: 35,
+  /** How far the view of the small phone slants, in degrees. 0 looks straight down on it. */
+  phoneCamera: 0,
   /** From HUMAN to the start of the zoom. */
   zoomWaitMs: 1000,
   zoomMs: 1300,
@@ -57,7 +57,7 @@ export const tunableLook: Tunable<typeof look> = {
     { label: "Ring bend", name: "bend", key: "bend", min: 0, max: 2, step: 0.1 },
     { label: "Phone size", name: "phone", key: "phoneSize", min: 0.15, max: 0.45, step: 0.01 },
     { label: "Phone follows", name: "follow", key: "phoneFollow", min: 0.4, max: 2, step: 0.1 },
-    { label: "Phone camera", name: "camera", key: "phoneCamera", min: 10, max: 90, step: 1, unit: "°" },
+    { label: "Phone camera", name: "camera", key: "phoneCamera", min: 0, max: 80, step: 1, unit: "°" },
     { label: "Zoom wait", name: "wait", key: "zoomWaitMs", min: 0, max: 3, step: 0.1, unit: " s", per: 1000 },
     { label: "Zoom time", name: "zoom", key: "zoomMs", min: 0.3, max: 3, step: 0.1, unit: " s", per: 1000 },
     { label: "Card size", name: "card", key: "cardSize", min: 0.5, max: 0.9, step: 0.01 },

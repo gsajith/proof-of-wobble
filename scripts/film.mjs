@@ -69,6 +69,7 @@ const states = {
   "print-4-upside-down": [print("flip-then-tilt"), 2250],
   "print-phone-flat": [print("table"), 3000],
   "print-phone-face-down": [print("left-upside-down"), 4500],
+  "print-phone-half-lifted": [print("upright"), 1870],
   "print-phone-upright": [print("upright"), 4500],
   "print-5-half-time": [print("wobbly-no-flip"), 8500],
   "print-6-passed": [print("flip-then-tilt"), 5000],

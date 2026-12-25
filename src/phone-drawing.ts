@@ -7,8 +7,8 @@ import { afterTurn, cross, length, scale } from "./vector";
 const [WIDE, LONG, DEEP] = [0.48, 1, 0.1];
 const CORNER = 0.08;
 const RADIANS = Math.PI / 180;
-/** How far the view goes round the table, so that a flat phone shows a corner and two of its edges. */
-const ROUND = -32 * RADIANS;
+/** How far a slanted view also goes round the table, as a share of its slant, to show a corner. */
+const ROUND = -0.6;
 /** How far the view is from the phone, in lengths of the phone. Nearer makes the far end smaller. */
 const DISTANCE = 2.6;
 /** How far a held phone is above the table. */
@@ -30,7 +30,8 @@ function exaggerated({ up, ahead }: Pick<Attitude, "up" | "ahead">, by: number) 
 }
 
 /**
- * Draws the phone as it is held, over a table seen from `camera` degrees above it: 90 is straight down.
+ * Draws the phone as it is held, as if the screen were the table under it. At a `camera` of 0 the view
+ * is straight down, so a phone lying flat is drawn straight on. More slants the view, in degrees.
  * `lift` is 0 on the table and 1 in a hand.
  */
 export function drawPhone(
@@ -47,12 +48,14 @@ export function drawPhone(
   const reach =
     height({ x: WIDE / 2, y: 0, z: 0 }) + height({ x: 0, y: LONG / 2, z: 0 }) + height({ x: 0, y: 0, z: DEEP / 2 });
   const middle = reach + lift * LIFT;
-  const [sine, cosine] = [Math.sin(camera * RADIANS), Math.cos(camera * RADIANS)];
+  const slant = camera * RADIANS;
+  const [sine, cosine] = [Math.cos(slant), Math.sin(slant)];
+  const round = slant * ROUND;
 
   /** Where a point in the world is on the canvas. The table is at z = 0. */
   const seen = (point: Axes): Place => {
-    const x = point.x * Math.cos(ROUND) - point.y * Math.sin(ROUND);
-    const y = point.x * Math.sin(ROUND) + point.y * Math.cos(ROUND);
+    const x = point.x * Math.cos(round) - point.y * Math.sin(round);
+    const y = point.x * Math.sin(round) + point.y * Math.cos(round);
     const z = point.z - middle * FOLLOWED;
     const near = (size * DISTANCE) / (DISTANCE + y * cosine - z * sine);
     return [cx + x * near, cy - (y * sine + z * cosine) * near];
@@ -87,13 +90,13 @@ export function drawPhone(
 
   // The shadow falls a little to the right and towards the person. Its edge is softer the higher the phone.
   ctx.save();
-  const aside = 0.05 + (middle - DEEP / 2) * 0.12;
+  const aside = 0.015 + (middle - DEEP / 2) * 0.2;
   const onTable = (x: number, y: number) => {
     const point = inWorld({ x, y, z: 0 }, pose);
     return seen({ x: point.x + aside, y: point.y - aside, z: 0 });
   };
   ctx.globalAlpha = 0.2 - 0.09 * lift;
-  for (const spread of [0.045, 0.015, -0.015]) fill(outline(onTable, -spread * (1 + lift)), colours.ink);
+  for (const spread of [0.03, 0.01, -0.01]) fill(outline(onTable, -spread * (1 + 2 * lift)), colours.ink);
   ctx.restore();
 
   // Which side of the phone faces the view decides which one is drawn last.
