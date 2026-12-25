@@ -13,7 +13,7 @@ beforeAll(async () => {
     process.env.WEBKIT ? webkit.launch() : chromium.launch({ channel: "chrome" }),
   ]);
 }, 30_000);
-afterAll(() => Promise.all([browser?.close(), server?.close()]));
+afterAll(() => Promise.all([browser?.close(), server?.close()]), 30_000);
 
 // A canvas cuts off what is drawn past its edge, and no element's size shows it. The word and the
 // line run off the sides on purpose, so only the bottom row is checked.
@@ -23,7 +23,7 @@ const sizes = [
   [430, 840],
 ];
 const endings = [
-  ["the checkmark", "?replay=long-edge", "human"],
+  ["the checkmark", "?replay=long-edge", "You're human"],
   ["the X", "?replay=no-flip&skip=15", "No flip in"],
 ] as const;
 test.concurrent.each(sizes.flatMap(([width, height]) => endings.map((ending) => [width!, height!, ...ending] as const)))(
@@ -38,7 +38,7 @@ test.concurrent.each(sizes.flatMap(([width, height]) => endings.map((ending) => 
         ctx.getImageData(0, top, canvas.width, rows).data.some((value, i) => i % 4 === 3 && value > 0);
       const seen = { framesAtBottom: 0, resultInLowerPart: false };
       let end = Infinity;
-      // Two seconds past the result, frame by frame: it waits for the phone to settle, then moves.
+      // Two seconds past the result, frame by frame, while the line moves to it.
       while (performance.now() < end) {
         await new Promise(requestAnimationFrame);
         if (end === Infinity && document.getElementById("message")!.textContent.includes(message)) {
@@ -65,7 +65,7 @@ interface Driven {
 declare const window: Window & typeof globalThis & Driven;
 
 /** Opens the page with a canvas and a graph that the test drives itself. */
-async function openGraph(options = {}) {
+async function openGraph(options = {}, smooth = false) {
   const page = await browser.newPage({ viewport: { width: 390, height: 664 }, ...options });
   await page.goto(server.resolvedUrls!.local[0]!);
   await page.addScriptTag({
@@ -87,51 +87,17 @@ async function openGraph(options = {}) {
           graph.add({ time, acceleration: { x: 0, y: 0, z }, rotationRate: { x: rate, y: 0, z: 0 } });
         }
       };
-      window.graph = createSignalGraph(canvas);`,
+      window.graph = createSignalGraph(canvas, { smooth: ${smooth} });`,
   });
   await page.waitForFunction(() => window.graph);
   return page;
 }
 
-test.concurrent.each(["check", "cross"])("a %s waits until the screen is up and the phone has slowed down", async (mark) => {
-  const page = await openGraph();
-  await page.evaluate((mark) => {
-    window.graph.show("FLIP", "signal");
-    window.hold(-9.81, 400);
-    window.hold(9.81, 400);
-    window.graph.show("DONE", mark);
-  }, mark);
-  const wordAfter = async (z: number, rate: number) => {
-    await page.evaluate(([z, rate]) => window.hold(z!, 400, rate), [z, rate]);
-    // Longer than a word takes to change.
-    await page.waitForTimeout(600);
-    return page.evaluate(() => window.words.at(-1)?.word);
-  };
-  expect(await wordAfter(9.81, 0)).toBe("FLIP"); // Screen to the floor.
-  expect(await wordAfter(-9.81, 200)).toBe("FLIP"); // Turning.
-  expect(await wordAfter(-9.81, 0)).toBe("DONE");
-});
-
-test.concurrent("an attempt begun before the last result has shown starts the signal afresh", async () => {
-  const page = await openGraph();
-  const right = await page.evaluate(async () => {
-    window.graph.show("FLIP", "signal");
-    window.hold(-9.81, 20_000);
-    window.graph.show("DONE", "cross");
-    window.graph.show("FLAT", "signal");
-    await new Promise((done) => setTimeout(done, 1000));
-    const canvas = document.querySelector("canvas")!;
-    const row = canvas.getContext("2d")!.getImageData(0, Math.floor(canvas.height * 0.6), canvas.width, 1).data;
-    let right = 0;
-    for (let i = 3; i < row.length; i += 4) if (row[i]) right = (i - 3) / 4;
-    return right / canvas.width;
-  });
-  expect(right).toBeGreaterThan(0);
-  expect(right).toBeLessThan(0.3);
-});
-
-test.concurrent("the head is a right-angled point with no seam or step where it joins the line", async () => {
-  const page = await openGraph({ deviceScaleFactor: 3 });
+test.concurrent.each([
+  ["line", false],
+  ["smooth line", true],
+])("the head is a right-angled point with no seam or step where it joins the %s", async (_, smooth) => {
+  const page = await openGraph({ deviceScaleFactor: 3 }, smooth);
   /** For each column of the line's last 40 px: where its ink starts and ends, and any gap inside it. */
   const columns = await page.evaluate(async () => {
     window.graph.show("FLIP", "signal");
@@ -190,12 +156,15 @@ test.concurrent("with reduced motion the word is never drawn at no opacity", asy
 });
 
 // WebKit leaves a wedge of a thick line empty where two of its points nearly touch. Chrome doesn't, so
-// this looks for the points and not for the wedge.
-test.concurrent("a live signal that comes unevenly gives a line whose points never nearly touch", async () => {
+// this looks for the points and not for the wedge. Only the smooth line avoids them.
+test.concurrent.each([
+  ["a point for every reading by default", ""],
+  ["no points that nearly touch with ?line=smooth", "?line=smooth"],
+])("a live signal that comes unevenly gives a line with %s", async (_, query) => {
   const page = await browser.newPage({ viewport: { width: 390, height: 664 }, deviceScaleFactor: 3 });
-  await page.goto(server.resolvedUrls!.local[0]!);
+  await page.goto(server.resolvedUrls!.local[0]! + query);
   const seen = await page.evaluate(async () => {
-    const seen = { pieces: 0, shortest: Infinity };
+    const seen = { mostPieces: 0, shortest: Infinity, readings: 0 };
     /** The pieces of the path so far. Only a stroked path counts: a filled one has no line to break. */
     let pieces: number[] = [];
     let at = [0, 0];
@@ -210,7 +179,7 @@ test.concurrent("a live signal that comes unevenly gives a line whose points nev
         beginPath.call(this);
       },
       stroke(this: CanvasRenderingContext2D) {
-        seen.pieces += pieces.length;
+        seen.mostPieces = Math.max(seen.mostPieces, pieces.length);
         seen.shortest = Math.min(seen.shortest, ...pieces);
         Reflect.apply(stroke, this, []);
       },
@@ -234,6 +203,7 @@ test.concurrent("a live signal that comes unevenly gives a line whose points nev
     for (let i = 0; i < 100; i++) {
       await new Promise((done) => setTimeout(done, waits[i % waits.length]));
       for (let event = 0; event <= i % 3; event++) {
+        seen.readings++;
         const tilt = Math.sin(i / 8) * 0.6 + Math.sin(i * 1.7) * 0.05;
         window.dispatchEvent(
           // Not a DeviceMotionEvent, which WebKit won't let a script make.
@@ -246,8 +216,13 @@ test.concurrent("a live signal that comes unevenly gives a line whose points nev
     }
     return seen;
   });
-  expect(seen.pieces).toBeGreaterThan(100);
-  expect(seen.shortest).toBeGreaterThan(2);
+  if (query) {
+    expect(seen.mostPieces).toBeGreaterThan(5);
+    expect(seen.shortest).toBeGreaterThan(2);
+  } else {
+    // All but the few readings that the head covers.
+    expect(seen.mostPieces).toBeGreaterThan(seen.readings / 2);
+  }
 });
 
 /** Not the module of the same name that the dev server makes for the import. */

@@ -3,7 +3,7 @@ import { createFlipDetector } from "./flip-detector";
 import type { Trace } from "./motion";
 import { recordedTraces } from "./recorded-traces";
 import { fakes, flips } from "./synthetic-traces";
-import { scale } from "./vector";
+import { length, scale } from "./vector";
 
 /** What the detector says at each reading. */
 const follow = (trace: Trace) => trace.map(createFlipDetector());
@@ -61,12 +61,6 @@ test.each(["no-flip", "wobbly-no-flip"] as const)("no flip within 15 seconds of 
   expect(failedAt).toBeLessThan(16_300);
 });
 
-test("a phone left upside down fails when the time is up", () => {
-  const { length } = fakes["left-upside-down"].filter(({ time }) => time < 3000);
-  const trace = held(fakes["left-upside-down"].slice(0, length), 20_000);
-  expect(progressOf(trace).at(-1)).toBe("failed");
-});
-
 test("a phone that stays on the table never runs out of time", () => {
   const trace = held(fakes.rest, 60_000).map((reading, i) => ({ ...fakes.rest[i % fakes.rest.length]!, time: reading.time }));
   expect(progressOf(trace).at(-1)).toBe("watching");
@@ -84,4 +78,25 @@ test("the time left runs from the pickup, and is full again after a new resting 
   const partial = follow(fakes.partial).map(({ timeLeft }) => timeLeft);
   expect(Math.min(...partial)).toBeLessThan(0.95);
   expect(partial.at(-1)).toBe(1);
+});
+
+/** The time of the first reading with this progress. */
+const timeOf = (trace: Trace, progress: string) => trace[progressOf(trace).indexOf(progress as never)]?.time;
+
+test("a pass is held back for 1.5 seconds after the phone has slowed down, screen up", () => {
+  const trace = flips["long-edge"];
+  const slowed = trace.find(({ time, rotationRate }) => time > timeOf(trace, "flipped")! && length(rotationRate) < 30)!;
+  expect(timeOf(trace, "passed")! - slowed.time).toBeGreaterThanOrEqual(1500);
+  expect(timeOf(trace, "passed")! - slowed.time).toBeLessThan(1600);
+});
+
+test("a fail waits while the screen faces the floor", () => {
+  const upsideDown = fakes["left-upside-down"].slice(0, 200);
+  const trace = held(upsideDown, 20_000);
+  expect(timeOf(trace, "too late")).toBeGreaterThan(15_900);
+  expect(timeOf(trace, "failed")).toBeUndefined();
+
+  const up = { acceleration: { x: 0, y: 0, z: -9.81 }, rotationRate: { x: 0, y: 0, z: 0 } };
+  const back = Array.from({ length: 50 }, (_, i) => ({ ...up, time: 20_020 + i * 20 }));
+  expect(progressOf([...trace, ...back]).at(-1)).toBe("failed");
 });

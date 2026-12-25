@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import html from "../index.html?raw";
 import { fakes, flips } from "./synthetic-traces";
+import { createFlipDetector } from "./flip-detector";
 import type { MotionSource, Reading, Trace } from "./motion";
 import { startPage } from "./page";
 import { recordedTraces } from "./recorded-traces";
@@ -191,7 +192,7 @@ test("the page asks for the resting start, then the flip, then says it passed", 
   window.dispatchEvent(new Event("orientationchange"));
   window.dispatchEvent(new Event("resize"));
   send(flip.slice(140));
-  expect(message()).toMatch(/human/);
+  expect(message()).toMatch(/You're human/);
 });
 
 test("a phone held level in the hand is asked to go on a table", async () => {
@@ -214,9 +215,9 @@ test("after passing, Go again starts a new attempt that needs its own flip", asy
   expect(listeners.size).toBe(1);
   expect(drawn.readings).toEqual([]);
   send(flips["long-edge"].slice(0, 60));
-  expect(message()).not.toMatch(/human/);
+  expect(message()).not.toMatch(/You're human/);
   send(flips["long-edge"].slice(60));
-  expect(message()).toMatch(/human/);
+  expect(message()).toMatch(/You're human/);
 });
 
 test("a phone that can vibrate does so at Start, after the resting start and on the pass", async () => {
@@ -253,10 +254,17 @@ test("the countdown shows only while the flip can still happen", async () => {
   send(trace.slice(510));
   expect(shown("countdown")).toBe(false);
 
+  // It goes as soon as the flip is done, before the page says so.
   element("button").click();
   await settle();
-  send(flips["long-edge"]);
+  const flip = flips["long-edge"];
+  const detect = createFlipDetector();
+  const done = flip.findIndex((reading) => detect(reading).progress === "flipped");
+  send(flip.slice(0, done));
+  expect(shown("countdown")).toBe(true);
+  send(flip.slice(done, done + 1));
   expect(shown("countdown")).toBe(false);
+  expect(message()).not.toMatch(/You're human/);
 });
 
 test("a fail says why, and Go again starts a new attempt that can pass", async () => {
@@ -286,7 +294,7 @@ test("starting over partway through a flip needs a whole new flip", async () => 
   element("button").click();
   await settle();
   send(flip.slice(140));
-  expect(message()).not.toMatch(/human/);
+  expect(message()).not.toMatch(/You're human/);
 });
 
 test("Save trace appears only when asked for, and shares the readings so far", async () => {
@@ -332,7 +340,7 @@ test.each([...named(flips, true), ...named(fakes, false)])(
     // A fake that never played would not pass either.
     expect(played).toHaveBeenCalledTimes(trace.length);
     expect(drawn.readings).toEqual(trace);
-    expect(message()?.includes("human")).toBe(passes);
+    expect(message()?.includes("You're human")).toBe(passes);
   },
 );
 
@@ -346,7 +354,7 @@ test("a saved trace holds the readings that came after the pass", async () => {
   element("button").click();
   await settle();
   send(flip);
-  expect(message()).toMatch(/human/);
+  expect(message()).toMatch(/You're human/);
   send(after);
   element("save").click();
   await settle();

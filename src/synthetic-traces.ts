@@ -98,7 +98,7 @@ const turnAndBack = (turn: Axes, ms: number, pauseMs: number): Step[] => [
   { ms: pauseMs },
   { ms, turn: back(turn) },
   lower,
-  lie(700),
+  lie(2000),
 ];
 
 /** Picks the phone up, turns it over and leaves it on the table for a while. */

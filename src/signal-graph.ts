@@ -30,15 +30,17 @@ const PUSH_SHARE = 0.15;
 const LINE_WIDTH = 40;
 /** How long the pointed head is. Half the line's width makes its tip a right angle. */
 const POINT = LINE_WIDTH / 2;
+/** The head turns toward where the line goes over about this long, so it never snaps around. */
+const AIM_MS = 70;
 /** Shares of the screen's width: where the signal's head starts, and where it stops and the line scrolls. */
 const HEAD_START = 0.19;
 const HEAD_STOP = 0.85;
 /** The line leaves the ground's height over this long, in case the phone isn't flat at Start. */
 const LEAVE_GROUND_MS = 400;
 /**
- * Each point on the line is the average of the readings in this much time. Readings come unevenly,
- * and WebKit, which every iPhone browser uses, leaves a wedge of the line empty where two points
- * nearly touch. The average also hides a hand's tremor, which made the line lumpy.
+ * On a smooth line, each point is the average of the readings in this much time. Readings come
+ * unevenly, and WebKit, which every iPhone browser uses, leaves a wedge of the line empty where two
+ * points nearly touch. The average also hides a hand's tremor.
  */
 const POINT_MS = 80;
 
@@ -51,13 +53,6 @@ const RESULT_MS = 950;
 /** How long the word takes to turn away, and then to turn back as the next one. */
 const WORD_MS = 170;
 /**
- * A result waits for the person to see the screen: it faces less than about 15 degrees toward the
- * floor, and the phone turns slower than this many degrees per second.
- */
-const FACING_FLOOR = -0.25;
-const TURNING_RATE = 30;
-
-/**
  * What runs under the word: the ground the phone lies on, the ground with a gap because there is no
  * signal, the live signal, or a result.
  */
@@ -67,10 +62,7 @@ const isResult = (line: Line) => line === "check" || line === "cross";
 
 /** The poster: a big word, and the signal graph under it. */
 export interface SignalGraph {
-  /**
-   * Changes the word and the line, each moving from what it was. A check or a cross waits until the
-   * person can see the screen. Any line but the signal also forgets the signal so far.
-   */
+  /** Changes the word and the line, each moving from what it was. A new line forgets the signal so far. */
   show(word: string, line: Line): void;
   /** Draws one more reading at the end of the signal. */
   add(reading: Reading): void;
@@ -89,16 +81,16 @@ const easeWithWobble = (t: number) => {
   return eased + (t > 0.5 ? 0.035 * Math.sin(((t - 0.5) / 0.5) * Math.PI * 2) * (1 - t) * 2 : 0);
 };
 
-/** Draws on the canvas, at the size its CSS gives it. */
-export function createSignalGraph(canvas: HTMLCanvasElement): SignalGraph {
+/**
+ * Draws on the canvas, at the size its CSS gives it. The live line has a point for every reading.
+ * A smooth one is a curve through averages: it has no gaps, but its head jumps on a live phone.
+ */
+export function createSignalGraph(canvas: HTMLCanvasElement, { smooth = false } = {}): SignalGraph {
   const ctx = canvas.getContext("2d")!;
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
   let word = "";
   let line: Line = "ground";
-  /** A result the person can't see yet. */
-  let waiting: { word: string; line: Line } | undefined;
-
   /** The word on screen, which is the last one until that has turned away. */
   let shownWord = "";
   /** 1 is the whole word, 0 is turned away. */
@@ -114,15 +106,19 @@ export function createSignalGraph(canvas: HTMLCanvasElement): SignalGraph {
   let felt: Axes | undefined;
   /** The signal now: 1 is lying screen up, 0 is on edge and -1 is upside down. Pushes ripple around it. */
   let head: Point | undefined;
-  /** The signal before it, evenly spaced. */
+  /** The signal before it. */
   let points: Point[] = [];
-  /** The readings since the last point. */
+  /** The readings since the last point of a smooth line. */
   let recent: Point[] = [];
   let started = 0;
 
   let fontReady = false;
   let frame = 0;
   let lastDrawn = 0;
+  /** Milliseconds since the frame before. */
+  let elapsed = 0;
+  /** The way the head points, in radians. */
+  let heading = 0;
   /** Draws once in the next frame, however many readings arrive before it. */
   function redraw() {
     frame ||= requestAnimationFrame(draw);
@@ -136,10 +132,17 @@ export function createSignalGraph(canvas: HTMLCanvasElement): SignalGraph {
   /** The word turns over with the phone, and stands upright over a result. */
   const wordTurn = () => (isResult(line) ? 1 : clamp(head?.height ?? 1, -1, 1));
 
+  /** Turns the head some of the way toward a direction, the short way around. */
+  function aim(target: number) {
+    const away = Math.atan2(Math.sin(target - heading), Math.cos(target - heading));
+    heading += away * (1 - Math.exp(-elapsed / AIM_MS));
+    return heading;
+  }
+
   function draw() {
     frame = 0;
     const now = performance.now();
-    const elapsed = Math.min(50, now - lastDrawn);
+    elapsed = Math.min(50, now - lastDrawn);
     lastDrawn = now;
     const dpr = Math.min(3, devicePixelRatio);
     const width = canvas.clientWidth;
@@ -186,11 +189,11 @@ export function createSignalGraph(canvas: HTMLCanvasElement): SignalGraph {
 
   function drawLine(width: number, height: number) {
     if (!from) {
-      if (line === "signal") drawPaths(ctx, [signalPath(width, height)], LINE_WIDTH, POINT);
-      else drawShape(ctx, shape(width, height), LINE_WIDTH);
+      if (line === "signal") drawPaths(ctx, [signalPath(width, height)], LINE_WIDTH, POINT, aim, smooth);
+      else drawShape(ctx, shape(width, height), LINE_WIDTH, aim);
     } else if (reducedMotion.matches) {
       // One fades out before the other fades in, so they never show through each other.
-      drawShape(ctx, moved() < 0.5 ? from.shape : shape(width, height), LINE_WIDTH);
+      drawShape(ctx, moved() < 0.5 ? from.shape : shape(width, height), LINE_WIDTH, aim);
       // Faded as a whole. The line and its point overlap, which would show if each were see-through.
       ctx.save();
       ctx.globalCompositeOperation = "destination-out";
@@ -198,7 +201,7 @@ export function createSignalGraph(canvas: HTMLCanvasElement): SignalGraph {
       ctx.fillRect(0, 0, width, height);
       ctx.restore();
     } else {
-      drawShape(ctx, between(from.shape, shape(width, height), eased()), LINE_WIDTH);
+      drawShape(ctx, between(from.shape, shape(width, height), eased()), LINE_WIDTH, aim);
     }
   }
 
@@ -225,7 +228,10 @@ export function createSignalGraph(canvas: HTMLCanvasElement): SignalGraph {
 
   /** The line's shape once it has stopped moving to it. */
   function shape(width: number, height: number): Shape {
-    if (line === "signal") return unbroken(rounded(signalPath(width, height)), POINT);
+    if (line === "signal") {
+      const path = signalPath(width, height);
+      return unbroken(smooth ? rounded(path) : path, POINT);
+    }
     if (isResult(line)) {
       const top = height * WORD_SHARE_WITH_RESULT;
       const size = Math.min(width * 0.92, (height - top) * 0.95);
@@ -246,11 +252,8 @@ export function createSignalGraph(canvas: HTMLCanvasElement): SignalGraph {
 
   /** Changes what is on screen, moving from what is there now. */
   function change(nextWord: string, nextLine: Line) {
-    // A new attempt can begin before the last one's result has shown. It starts the signal afresh.
-    const restart = waiting && nextLine === "signal";
-    waiting = undefined;
     word = nextWord;
-    if (line !== nextLine || restart) {
+    if (line !== nextLine) {
       const [width, height] = [canvas.clientWidth, canvas.clientHeight];
       const [now, t] = [shape(width, height), eased()];
       from = {
@@ -266,6 +269,19 @@ export function createSignalGraph(canvas: HTMLCanvasElement): SignalGraph {
     }
     lastDrawn = performance.now();
     redraw();
+  }
+
+  /** Adds a reading to a smooth line, which gets a point once its time slot is over. */
+  function average(reading: Point) {
+    const slot = ({ time }: Point) => Math.floor((time - started) / POINT_MS);
+    if (recent.length > 0 && slot(reading) !== slot(recent[0]!)) {
+      points.push({
+        time: started + (slot(recent[0]!) + 0.5) * POINT_MS,
+        height: recent.reduce((sum, { height }) => sum + height, 0) / recent.length,
+      });
+      recent = [];
+    }
+    recent.push(reading);
   }
 
   new ResizeObserver(redraw).observe(canvas);
@@ -284,16 +300,15 @@ export function createSignalGraph(canvas: HTMLCanvasElement): SignalGraph {
         word = shownWord = nextWord;
         line = nextLine;
         redraw();
-      } else if (isResult(nextLine)) {
-        waiting = { word: nextWord, line: nextLine };
       } else {
         change(nextWord, nextLine);
       }
     },
-    add({ time, acceleration, rotationRate }) {
+    add({ time, acceleration }) {
       // A result covers the signal, so there is nothing more to draw.
       if (isResult(line)) return;
       if (!head) started = time;
+      else if (!smooth) points.push(head);
       const old = Math.exp(((head?.time ?? time) - time) / SMOOTHING_MS);
       felt = felt ? add(scale(felt, old), scale(acceleration, 1 - old)) : acceleration;
       screenUp ??= screenSide(acceleration);
@@ -301,18 +316,9 @@ export function createSignalGraph(canvas: HTMLCanvasElement): SignalGraph {
       const facing = dot(felt, screenUp ?? { x: 0, y: 0, z: Math.sign(felt.z) }) / (strength || 1);
       const height = facing + PUSH_SHARE * (strength / GRAVITY - 1);
       head = { time, height: mix(1, height, easeInOut(Math.min(1, (time - started) / LEAVE_GROUND_MS))) };
-      const slot = (at: number) => Math.floor((at - started) / POINT_MS);
-      if (recent.length > 0 && slot(time) !== slot(recent[0]!.time)) {
-        points.push({
-          time: started + (slot(recent[0]!.time) + 0.5) * POINT_MS,
-          height: recent.reduce((sum, { height }) => sum + height, 0) / recent.length,
-        });
-        recent = [];
-      }
-      recent.push(head);
+      if (smooth) average(head);
       // Keep two points past the left edge, so the line still starts off screen.
       while (points.length > 2 && points[2]!.time < time - WINDOW_MS * 1.1) points.shift();
-      if (waiting && facing > FACING_FLOOR && length(rotationRate) < TURNING_RATE) change(waiting.word, waiting.line);
       redraw();
     },
   };

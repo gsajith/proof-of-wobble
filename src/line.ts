@@ -24,6 +24,8 @@ export interface Shape {
 const PIECES = 60;
 /** Points closer than this are dropped, because WebKit leaves a wedge of the line empty at them. */
 const CLOSEST = 3;
+/** A hand's tremor moves the line's end back and forth by less than this. */
+const TREMOR = 7;
 
 const distance = ([ax, ay]: Place, [bx, by]: Place) => Math.hypot(bx - ax, by - ay);
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -112,33 +114,63 @@ export function rounded(path: readonly Place[]): Place[] {
   return curve;
 }
 
+/** Given the way the line goes at its end, answers the way its point points. */
+type Aim = (heading: number) => number;
+
 /** Draws a shape in the current fill and stroke colour. */
-export function drawShape(ctx: CanvasRenderingContext2D, shape: Shape, width: number) {
-  drawPaths(ctx, paths(shape), width, shape.point);
+export function drawShape(ctx: CanvasRenderingContext2D, shape: Shape, width: number, aim: Aim) {
+  drawPaths(ctx, paths(shape), width, shape.point, aim, true);
 }
 
-/** Draws paths as one line where they meet. The last ends in a point as wide as the line, along its way. */
-export function drawPaths(ctx: CanvasRenderingContext2D, paths: Place[][], width: number, point: number) {
+/**
+ * Draws paths as one line where they meet. The last ends in a point as wide as the line, along its
+ * way. A smooth line is a curve that leaves out points that nearly touch. Otherwise straight pieces
+ * join every point, and WebKit can leave gaps.
+ */
+export function drawPaths(
+  ctx: CanvasRenderingContext2D,
+  paths: Place[][],
+  width: number,
+  point: number,
+  aim: Aim,
+  smooth: boolean,
+) {
   if (point > 1) {
-    const last = paths.at(-1)!;
-    const tip = last.at(-1)!;
-    // The line runs straight into its point, so their edges meet flush and turn together.
-    const straight = point + width / 2;
-    let back = last.length - 1;
-    while (back > 0 && distance(last[back]!, tip) < straight) back--;
-    const angle = Math.atan2(tip[1] - last[back]![1], tip[0] - last[back]![0]);
+    const body = [...paths.at(-1)!];
+    const tip = body.pop()!;
+    // The line ends short of the tip, so it can't cover the point. How short is measured along the
+    // line, so that a sharp turn moves the end smoothly, and in steps too long for a hand's tremor.
+    const straight = point + 2;
+    let left = straight + width * 0.3;
+    let end = tip;
+    while (body.length > 0) {
+      const place = body.at(-1)!;
+      const step = distance(place, end);
+      if (step >= left) {
+        end = mixPlace(end, place, left / step);
+        break;
+      }
+      if (step >= TREMOR) {
+        left -= step;
+        end = place;
+      }
+      body.pop();
+    }
+    const angle = aim(Math.atan2(tip[1] - end[1], tip[0] - end[0]));
     const at = (along: number, across: number): Place => [
       tip[0] - along * Math.cos(angle) - across * Math.sin(angle),
       tip[1] - along * Math.sin(angle) + across * Math.cos(angle),
     ];
-    paths = [...paths.slice(0, -1), [...last.slice(0, back + 1), at(point, 0)]];
-    // One piece, begun a little inside the line, so no seam shows.
+    const start = at(straight, 0);
+    paths = [...paths.slice(0, -1), [...body, end]];
+    if (distance(end, start) > CLOSEST) paths.push([end, start]);
+    // One filled piece. Its round back covers the join, whichever way the line comes in.
     ctx.beginPath();
-    ctx.moveTo(...at(point + 2, width / 2));
+    ctx.moveTo(...tip);
     ctx.lineTo(...at(point, width / 2));
-    ctx.lineTo(...tip);
+    ctx.lineTo(...at(straight, width / 2));
+    ctx.arc(...start, width / 2, angle + Math.PI / 2, angle - Math.PI / 2);
     ctx.lineTo(...at(point, -width / 2));
-    ctx.lineTo(...at(point + 2, -width / 2));
     ctx.fill();
   }
 
@@ -151,15 +183,19 @@ export function drawPaths(ctx: CanvasRenderingContext2D, paths: Place[][], width
     // Twice as far, because the last piece starts halfway between the last two points.
     while (kept.length > 1 && distance(kept.at(-1)!, end) < CLOSEST * 2) kept.pop();
     kept.push(end);
-    if (!pen || distance(pen, kept[0]!) > 1) ctx.moveTo(...kept[0]!);
-    for (let i = 1; i < kept.length - 1; i++) {
-      ctx.quadraticCurveTo(...kept[i]!, ...mixPlace(kept[i]!, kept[i + 1]!, 0.5));
+    if (!pen || distance(pen, path[0]!) > 1) ctx.moveTo(...path[0]!);
+    if (smooth) {
+      for (let i = 1; i < kept.length - 1; i++) {
+        ctx.quadraticCurveTo(...kept[i]!, ...mixPlace(kept[i]!, kept[i + 1]!, 0.5));
+      }
+    } else {
+      for (const place of path.slice(1, -1)) ctx.lineTo(...place);
     }
     ctx.lineTo(...end);
     pen = end;
   }
   ctx.lineWidth = width;
-  ctx.lineJoin = "miter";
+  ctx.lineJoin = smooth ? "miter" : "round";
   ctx.miterLimit = 2;
   ctx.stroke();
 }

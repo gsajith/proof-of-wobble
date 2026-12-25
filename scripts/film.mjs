@@ -53,24 +53,24 @@ const states = {
   "4-watching": [run("long-edge"), 1500],
   "4b-watching-half-time": [run("no-flip"), 8500],
   "5-upside-down": [run("long-edge"), 2250],
-  "6-passed": [run("long-edge"), 5000],
+  "6-passed": [run("long-edge"), 6500],
   "7-failed": [run("no-flip"), 18_500],
   "8-refused": ["", 1500, { access: "denied" }],
   "9-unsupported": ["", 4500, { access: "granted" }],
   "reduced-motion-halfway": [run("long-edge"), 1950, { motion: "reduce" }],
-  "reduced-motion-passed": [run("long-edge"), 5000, { motion: "reduce" }],
+  "reduced-motion-passed": [run("long-edge"), 6500, { motion: "reduce" }],
 };
 /** Each film: the page, when after the tap it begins and how long it runs. */
 const films = {
   start: [run("rest"), 0, 1400],
   "start-with-prompt": ["", 0, 1400, { access: "never" }],
-  pass: [run("long-edge"), 1400, 3000],
-  "pass-slow-flip": [run("slow"), 8500, 3500],
-  "pass-fast-flip": [run("fast"), 1300, 2400],
+  pass: [run("long-edge"), 1400, 4700],
+  "pass-slow-flip": [run("slow"), 8500, 5500],
+  "pass-fast-flip": [run("fast"), 1300, 4200],
   fail: [run("no-flip"), 15_600, 2200],
   "fail-from-wobbles": [run("wobbly-no-flip"), 13_500, 4000],
   refused: ["", 0, 1400, { access: "denied" }],
-  "pass-reduced-motion": [run("long-edge"), 2600, 1800, { motion: "reduce" }],
+  "pass-reduced-motion": [run("long-edge"), 2600, 3500, { motion: "reduce" }],
 };
 
 async function shoot(size, name) {

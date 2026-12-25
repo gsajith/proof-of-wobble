@@ -49,12 +49,12 @@ A web page for iPhone. It greets the person with HELLO and a Start button. After
 - A reading holds a timestamp, acceleration including gravity on three axes, and rotation rate on three axes. A trace is a list of readings. The real sensor and a replayed trace provide readings through the same interface.
 - iPhone browsers require the permission request to come directly from a tap, on an HTTPS page. The request happens in the Start tap itself, with nothing awaited before it.
 - The page states are: ready, asking permission, permission refused, unsupported, waiting for the resting start, watching for the flip, passed, failed.
-- The flip detector is a pure module with no browser access. It takes readings in order and reports one of: waiting for the resting start, watching, upside down, passed, failed. With it comes the share of the time that is left.
+- The flip detector is a pure module with no browser access. It takes readings in order and reports one of: waiting for the resting start, watching, upside down, flipped, too late, passed, failed. Flipped and too late are decided but not shown yet. With it comes the share of the time that is left.
 - The detector learns which way gravity points during the resting start and measures turns relative to that. This avoids depending on the sign convention a browser uses.
 - A pass needs all of these in order: a resting start, a turn to nearly upside down, and a return to nearly screen up. Rotation-rate readings must also agree that the phone turned through that movement. A partial flip returns the detector to watching.
 - An attempt fails when 15 seconds go by without a flip after the phone leaves its resting start. Putting the phone back into a resting start resets the time, and a phone that stays on the table never fails.
 - A countdown bar on the button's bottom edge drains over those 15 seconds while the page watches for the flip. It is full again whenever the time resets, and goes when a result comes.
-- A result shows once the screen no longer faces the floor and the phone has slowed down, so the person sees it arrive.
+- A result shows once the screen no longer faces the floor and the phone has slowed down, so the person sees it arrive. A pass is held back another 1.5 seconds, with the line still live and the countdown bar gone.
 - Motion explains each change: the word turns over as the phone does, and the line bends from one state's shape into the next, always equally thick. With reduced motion both fade instead.
 - Starting values are chosen from synthetic traces, then tuned on Gautham's own flips and one or two fake attempts. They live together in one place.
 - Trace saving is a hidden aid reached with a URL parameter. The trace leaves the phone only if Gautham shares it himself.
@@ -66,10 +66,10 @@ A web page for iPhone. It greets the person with HELLO and a Start button. After
 - Tests check outside behavior: a trace goes in and a result comes out. They do not check internal angles or intermediate counters.
 - There is one unit-test seam, the flip detector fed with traces. The repo has no existing tests to follow.
 - Passing traces: a flip over the long edge, one over the short edge, a slow one and a fast one.
-- Traces that must not pass: a phone at rest, a lift and return without a flip, a partial flip, a shake, and a phone turned upside down and left there. The last one fails when its time is up.
+- Traces that must not pass: a phone at rest, a lift and return without a flip, a partial flip, a shake, and a phone turned upside down and left there. The last one runs out of time, and fails once it is turned back.
 - The graph and checkmark are checked by replaying traces in a desktop browser. They get no unit tests.
 - One test replays a flip and a fail in headless Chrome at three iPhone sizes and fails if anything is drawn in the canvas's bottom row, because a canvas cuts off what is past its edge without a sign.
-- Every iPhone browser draws with WebKit, and CI has only Chrome. Faults that only WebKit shows are tested by their cause: points on the line that nearly touch, and the word drawn before its font. Before showing drawing changes, run the canvas tests with `WEBKIT=1` and look at them in WebKit at 3x: `scripts/film.mjs` shoots every state and films every transition.
+- Every iPhone browser draws with WebKit, and CI has only Chrome. Faults that only WebKit shows are tested by their cause: points that nearly touch on the smooth line, and the word drawn before its font. The default line has a point for every reading, so WebKit can leave gaps in it. Gautham chose that on 2026-12-24 because the smooth line, still at `?line=smooth`, jumped on his phone. Before showing drawing changes, run the canvas tests with `WEBKIT=1` and look at them in WebKit at 3x: `scripts/film.mjs` shoots every state and films every transition.
 - No agent can test phone sensors in a desktop browser. Gautham checks sensor work on his own iPhone at https://proof-of-wobble.vercel.app after each merge, because that address serves `main`.
 
 ## Out of scope

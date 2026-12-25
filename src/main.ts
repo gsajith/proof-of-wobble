@@ -2,8 +2,9 @@ import { startPage } from "./page";
 import { hasMotionEvents, phoneMotion } from "./phone-motion";
 import { createSignalGraph } from "./signal-graph";
 
-const graph = createSignalGraph(document.querySelector("canvas")!);
 const params = new URLSearchParams(location.search);
+// For comparing the two on a phone: ?line=smooth draws the signal as a curve through averages.
+const graph = createSignalGraph(document.querySelector("canvas")!, { smooth: params.get("line") === "smooth" });
 // Hidden aid: opening the page with ?trace adds a Save trace button.
 const options = { canSaveTrace: params.has("trace") };
 

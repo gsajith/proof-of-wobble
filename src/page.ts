@@ -6,7 +6,9 @@ import type { Line, SignalGraph } from "./signal-graph";
 /** How long to wait for the first reading before deciding there are no motion sensors. */
 const FIRST_READING_TIMEOUT_MS = 3000;
 
-type PageState = "ready" | "asking" | "refused" | "unsupported" | FlipProgress;
+/** Decided, but not shown yet. The page stays as it is, without the countdown. */
+type Undisclosed = "flipped" | "too late";
+type PageState = "ready" | "asking" | "refused" | "unsupported" | Exclude<FlipProgress, Undisclosed>;
 
 interface Screen {
   /** The big word on the poster. */
@@ -123,8 +125,8 @@ export function startPage(
 
   function show(next: PageState) {
     const screen = screens[next];
-    // The screen faces the floor, or did a moment ago. Nobody would see the text come in.
-    element("message").classList.toggle("unseen", next === "upside down" || state === "upside down");
+    // The screen faces the floor. Nobody would see the text come in.
+    element("message").classList.toggle("unseen", next === "upside down");
     state = next;
     // Before the text, which can change the canvas's size.
     graph.show(screen.word, screen.line);
@@ -175,7 +177,8 @@ export function startPage(
       countdown.style.setProperty("--left", String(timeLeft));
       // Only on a change, so VoiceOver reads each message once.
       if (next !== progress) {
-        show(next);
+        if (next === "flipped" || next === "too late") countdown.hidden = true;
+        else show(next);
         // The resting start is done, or the flip is.
         if (progress === "waiting for rest" || next === "passed") tick();
       }

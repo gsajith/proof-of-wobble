@@ -28,11 +28,27 @@ const limits = {
   screenUpDegrees: 45,
   /** How long a person has for the flip, from picking the phone up. */
   flipMs: 15_000,
+  /**
+   * A result waits until the person can see the screen. It has turned at most this many degrees from
+   * the resting start, so it doesn't face the floor, and it turns slower than this many a second.
+   */
+  seenDegrees: 105,
+  seenRotationRate: 30,
+  /** From then on, how long the pass is held back. */
+  passPauseMs: 1500,
   /** How long acceleration is smoothed over. Longer hides more of a shake but lags a fast flip. */
   smoothingMs: 50,
 };
 
-export type FlipProgress = "waiting for rest" | "watching" | "upside down" | "passed" | "failed";
+/** `flipped` and `too late` are decided, but the person hasn't been told. */
+export type FlipProgress =
+  | "waiting for rest"
+  | "watching"
+  | "upside down"
+  | "flipped"
+  | "too late"
+  | "passed"
+  | "failed";
 
 /**
  * Gravity's direction with the screen up, or nothing while the phone is tilted too far to tell. Only
@@ -61,6 +77,8 @@ export function createFlipDetector(): (reading: Reading) => FlipReport {
   let rest: Axes | undefined;
   /** When the phone was last in its resting start. After that it has been picked up. */
   let restedAt = 0;
+  /** When the person could first see the screen after the flip. */
+  let seenAt: number | undefined;
 
   // Two views of where gravity points now. Both have to agree that the phone turned over, because a
   // hard shake can point acceleration the wrong way without turning the phone.
@@ -98,13 +116,21 @@ export function createFlipDetector(): (reading: Reading) => FlipReport {
     // Degrees turned since the last reading, at the average of the two rates.
     carried = afterTurn(carried, scale(add(last.rotationRate, reading.rotationRate), elapsed / 2000));
 
+    if (progress === "flipped" || progress === "too late") {
+      const seen =
+        angleBetween(felt, rest!) <= limits.seenDegrees && length(reading.rotationRate) < limits.seenRotationRate;
+      if (!seen) return progress;
+      if (progress === "too late") return "failed";
+      seenAt ??= reading.time;
+      return reading.time - seenAt >= limits.passPauseMs ? "passed" : progress;
+    }
+
     if (rest) {
       const turns = [angleBetween(felt, rest), angleBetween(carried, rest)];
       if (progress === "watching" && Math.min(...turns) >= limits.upsideDownDegrees) {
         progress = "upside down";
       } else if (progress === "upside down" && Math.max(...turns) <= limits.screenUpDegrees) {
-        progress = "passed";
-        return progress;
+        return "flipped";
       }
     }
 
@@ -117,7 +143,7 @@ export function createFlipDetector(): (reading: Reading) => FlipReport {
       carried = now;
       progress = "watching";
     } else if (rest && timeLeft(reading) === 0) {
-      progress = "failed";
+      progress = "too late";
     }
     return progress;
   }
