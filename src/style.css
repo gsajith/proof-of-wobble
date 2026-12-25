@@ -1,9 +1,4 @@
 @font-face {
-  font-family: "Big Shoulders";
-  src: url(./fonts/big-shoulders.woff2);
-  font-weight: 400 900;
-}
-@font-face {
   font-family: "Public Sans";
   src: url(./fonts/public-sans.woff2);
   font-weight: 400 800;

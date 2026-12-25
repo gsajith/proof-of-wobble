@@ -1,3 +1,4 @@
+import fontUrl from "./fonts/big-shoulders.woff2";
 import { screenSide } from "./flip-detector";
 import type { Axes, Reading } from "./motion";
 import { add, dot, length, scale } from "./vector";
@@ -15,6 +16,12 @@ const SMOOTHING_MS = 40;
  */
 const PUSH_SHARE = 0.15;
 const LINE_WIDTH = 34;
+/**
+ * Each point on the line is the average of the readings in this much time. Readings come unevenly,
+ * and WebKit, which every iPhone browser uses, leaves a wedge of the line empty where two points
+ * nearly touch. The average also hides a hand's tremor, which made the line lumpy.
+ */
+const POINT_MS = 80;
 
 /**
  * What runs under the word: the ground the phone lies on, the ground with a gap because there is no
@@ -30,6 +37,11 @@ export interface SignalGraph {
   add(reading: Reading): void;
 }
 
+interface Point {
+  time: number;
+  height: number;
+}
+
 /** Draws on the canvas, at the size its CSS gives it. */
 export function createSignalGraph(canvas: HTMLCanvasElement): SignalGraph {
   const ctx = canvas.getContext("2d")!;
@@ -40,16 +52,19 @@ export function createSignalGraph(canvas: HTMLCanvasElement): SignalGraph {
   let screenUp: Axes | undefined;
   /** Acceleration, smoothed. */
   let felt: Axes | undefined;
-  /** The signal: 1 is lying screen up, 0 is on edge and -1 is upside down. Pushes ripple around it. */
-  let signal: { time: number; height: number }[] = [];
+  /** The signal now: 1 is lying screen up, 0 is on edge and -1 is upside down. Pushes ripple around it. */
+  let head: Point | undefined;
+  /** The signal before it, evenly spaced. */
+  let points: Point[] = [];
+  /** The readings since the last point. */
+  let recent: Point[] = [];
   let started = 0;
-  let last = 0;
 
   let fontReady = false;
   let frame = 0;
   /** Draws once in the next frame, however many readings arrive before it. */
   function redraw() {
-    if (fontReady) frame ||= requestAnimationFrame(draw);
+    frame ||= requestAnimationFrame(draw);
   }
 
   function draw() {
@@ -65,7 +80,7 @@ export function createSignalGraph(canvas: HTMLCanvasElement): SignalGraph {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
     const split = height * 0.52;
-    drawWord(width, split);
+    if (fontReady) drawWord(width, split);
     drawLine(width, height, split);
   }
 
@@ -75,7 +90,7 @@ export function createSignalGraph(canvas: HTMLCanvasElement): SignalGraph {
     const box = ctx.measureText(word);
     const wide = box.actualBoundingBoxLeft + box.actualBoundingBoxRight;
     const tall = box.actualBoundingBoxAscent;
-    const turn = reducedMotion.matches ? 1 : Math.max(-1, Math.min(1, signal.at(-1)?.height ?? 1));
+    const turn = reducedMotion.matches ? 1 : Math.max(-1, Math.min(1, head?.height ?? 1));
     ctx.save();
     ctx.translate(width / 2, boxHeight / 2);
     // On edge the word is a thin bar, never nothing.
@@ -92,21 +107,23 @@ export function createSignalGraph(canvas: HTMLCanvasElement): SignalGraph {
     const y = (value: number) => middle - Math.max(-1, Math.min(1.1, value)) * reach;
 
     ctx.beginPath();
-    if (line === "signal" && signal.length > 0) {
+    if (line === "signal" && head) {
       // The signal grows from the left, then scrolls once it fills the width.
-      const from = Math.max(started, last - WINDOW_MS);
-      const x = (time: number) => ((time - from) / WINDOW_MS) * width;
-      ctx.moveTo(-LINE_WIDTH, y(signal[0]!.height));
-      const points = signal.map((point) => [x(point.time), y(point.height)] as const);
-      const [headX, headY] = points.pop()!;
-      // The line's end is cut square to its last piece. Next to such a thick line the readings sit
-      // close together, so that piece has to be half the line's width long or the end looks bitten.
-      while (points.length > 0) {
-        const [pointX, pointY] = points.at(-1)!;
-        if (Math.hypot(headX - pointX, headY - pointY) >= LINE_WIDTH / 2) break;
-        points.pop();
+      const from = Math.max(started, head.time - WINDOW_MS);
+      const place = ({ time, height }: Point) => [((time - from) / WINDOW_MS) * width, y(height)] as const;
+      const [headX, headY] = place(head);
+      const path = points.map(place);
+      // The line's end is cut square to its last piece. Beside such a thick line that piece has to be
+      // half the line's width long, or the end looks bitten.
+      while (path.length > 0 && Math.hypot(headX - path.at(-1)![0], headY - path.at(-1)![1]) < LINE_WIDTH / 2) {
+        path.pop();
       }
-      for (const point of points) ctx.lineTo(...point);
+      ctx.moveTo(-LINE_WIDTH, path[0]?.[1] ?? headY);
+      // Curves from the middle of one piece to the middle of the next, so the line has no corners.
+      path.forEach(([pointX, pointY], i) => {
+        const [nextX, nextY] = path[i + 1] ?? [headX, headY];
+        ctx.quadraticCurveTo(pointX, pointY, (pointX + nextX) / 2, (pointY + nextY) / 2);
+      });
       ctx.lineTo(headX, headY);
     } else {
       ctx.moveTo(0, y(1));
@@ -123,36 +140,44 @@ export function createSignalGraph(canvas: HTMLCanvasElement): SignalGraph {
   }
 
   new ResizeObserver(redraw).observe(canvas);
-  // Without its font the word would flash in another face. If the font fails, draw anyway.
-  void document.fonts
-    .load(FACE)
-    .catch(() => {})
-    .then(() => {
-      fontReady = true;
-      redraw();
-    });
+  // The word waits for its font and is never drawn in another. Waiting for the font file itself is
+  // the only sure way: WebKit's document.fonts.load() can answer before the font has arrived.
+  void new FontFace("Big Shoulders", `url(${fontUrl})`, { weight: "400 900" }).load().then((font) => {
+    document.fonts.add(font);
+    fontReady = true;
+    redraw();
+  });
 
   return {
     show(nextWord, nextLine) {
       word = nextWord;
       line = nextLine;
       if (line !== "signal") {
-        signal = [];
-        felt = screenUp = undefined;
+        points = [];
+        recent = [];
+        head = felt = screenUp = undefined;
       }
       redraw();
     },
     add({ time, acceleration }) {
-      if (signal.length === 0) started = last = time;
-      const old = Math.exp((last - time) / SMOOTHING_MS);
+      if (!head) started = time;
+      const old = Math.exp(((head?.time ?? time) - time) / SMOOTHING_MS);
       felt = felt ? add(scale(felt, old), scale(acceleration, 1 - old)) : acceleration;
       screenUp ??= screenSide(acceleration);
-      last = time;
       const strength = length(felt);
       const facing = dot(felt, screenUp ?? { x: 0, y: 0, z: Math.sign(felt.z) }) / (strength || 1);
-      signal.push({ time, height: facing + PUSH_SHARE * (strength / GRAVITY - 1) });
-      // Keep one point past the left edge, so the line still starts off screen.
-      while (signal.length > 1 && signal[1]!.time < last - WINDOW_MS) signal.shift();
+      head = { time, height: facing + PUSH_SHARE * (strength / GRAVITY - 1) };
+      const slot = (at: number) => Math.floor((at - started) / POINT_MS);
+      if (recent.length > 0 && slot(time) !== slot(recent[0]!.time)) {
+        points.push({
+          time: started + (slot(recent[0]!.time) + 0.5) * POINT_MS,
+          height: recent.reduce((sum, { height }) => sum + height, 0) / recent.length,
+        });
+        recent = [];
+      }
+      recent.push(head);
+      // Keep two points past the left edge, so the line still starts off screen.
+      while (points.length > 2 && points[2]!.time < time - WINDOW_MS) points.shift();
       redraw();
     },
   };
