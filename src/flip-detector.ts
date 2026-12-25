@@ -8,7 +8,12 @@ import { add, afterTurn, angleBetween, length, scale } from "./vector";
 const limits = {
   /** The resting start: flat and still for this long. */
   restMs: 500,
-  /** Degrees between gravity and the line through the screen for the phone to count as flat. */
+  /**
+   * Degrees between gravity and the line through the screen. The first reading within this shows
+   * which sign means screen up, because the person has just tapped the screen.
+   */
+  screenSideDegrees: 60,
+  /** Degrees between gravity and screen up for the phone to count as flat. */
   restTiltDegrees: 20,
   /** Degrees per second. Turning faster than this is not still. */
   restRotationRate: 10,
@@ -30,7 +35,9 @@ export function createFlipDetector(): (reading: Reading) => FlipProgress {
   let previous: Reading | undefined;
   /** The readings since the phone was last flat and still. */
   let still: { since: number; sum: Axes; count: number } | undefined;
-  /** Gravity during the resting start. Turns are measured from it, so its sign doesn't matter. */
+  /** Gravity's direction with the screen up. Browsers disagree on the sign. */
+  let screenUp: Axes | undefined;
+  /** Gravity during the resting start. Turns are measured from it. */
   let rest: Axes | undefined;
 
   // Two views of where gravity points now. Both have to agree that the phone turned over, because a
@@ -38,8 +45,11 @@ export function createFlipDetector(): (reading: Reading) => FlipProgress {
   let felt: Axes = { x: 0, y: 0, z: 0 }; // From acceleration, smoothed.
   let carried = felt; // From the resting start, moved only by rotation rate.
 
-  /** Gravity's direction once the phone has been flat and still for long enough. */
+  /** Gravity's direction once the phone has been flat, screen up and still for long enough. */
   function resting({ time, acceleration, rotationRate }: Reading): Axes | undefined {
+    const side = { x: 0, y: 0, z: Math.sign(acceleration.z) };
+    if (!screenUp && angleBetween(acceleration, side) <= limits.screenSideDegrees) screenUp = side;
+
     const moved =
       !still ||
       length(rotationRate) > limits.restRotationRate ||
@@ -49,10 +59,8 @@ export function createFlipDetector(): (reading: Reading) => FlipProgress {
       return undefined;
     }
     still = { since: still!.since, sum: add(still!.sum, acceleration), count: still!.count + 1 };
-    const { x, y, z } = still.sum;
-    // Math.abs, because browsers disagree on the sign.
-    const tilt = angleBetween({ x, y, z: Math.abs(z) }, { x: 0, y: 0, z: 1 });
-    if (time - still.since < limits.restMs || tilt > limits.restTiltDegrees) return undefined;
+    if (time - still.since < limits.restMs || !screenUp) return undefined;
+    if (angleBetween(still.sum, screenUp) > limits.restTiltDegrees) return undefined;
     return scale(still.sum, 1 / still.count);
   }
 
@@ -78,9 +86,9 @@ export function createFlipDetector(): (reading: Reading) => FlipProgress {
     }
 
     // Lying screen up again without a pass is a new resting start. It also clears any error that
-    // built up in `carried`. Lying upside down is not one.
+    // built up in `carried`.
     const now = resting(reading);
-    if (now && (!rest || angleBetween(now, rest) < 90)) {
+    if (now) {
       rest = now;
       carried = now;
       progress = "watching";

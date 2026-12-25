@@ -101,6 +101,9 @@ const turnAndBack = (turn: Axes, ms: number, pauseMs: number): Step[] => [
   lie(700),
 ];
 
+/** Picks the phone up, turns it over and leaves it on the table for a while. */
+const turnedOver = (turn: Axes): Step[] => [lift, { ms: 600, turn }, lower, lie(1500)];
+
 const partialFlip = turnAndBack(scale(overLongEdge, 0.6), 500, 200);
 
 export const flips = {
@@ -110,11 +113,8 @@ export const flips = {
   fast: synthesize([lie(1000), ...turnAndBack(back(overLongEdge), 300, 80)]),
   "put-down-halfway": synthesize([
     lie(1000),
-    lift,
-    { ms: 600, turn: overLongEdge },
-    lower,
-    lie(1500),
-    ...turnAndBack(back(overLongEdge), 600, 0).slice(0, 2),
+    ...turnedOver(overLongEdge),
+    ...turnedOver(back(overLongEdge)),
   ]),
   "partial-then-full": synthesize([lie(1000), ...partialFlip, ...turnAndBack(overLongEdge, 600, 250)]),
 };
@@ -138,5 +138,15 @@ export const fakes = {
     lower,
     lie(1000),
   ]),
-  "left-upside-down": synthesize([lie(1000), lift, { ms: 600, turn: overLongEdge }, lower, lie(5000)]),
+  // The phone leaves the table before the resting start is complete, so the first flip doesn't count.
+  // The last turn leaves the screen facing the floor.
+  "started-too-soon": synthesize([
+    lie(300),
+    ...turnedOver(overLongEdge),
+    ...turnedOver(back(overLongEdge)),
+    lift,
+    { ms: 600, turn: overLongEdge },
+    { ms: 1000 },
+  ]),
+  "left-upside-down": synthesize([lie(1000), ...turnedOver(overLongEdge), lie(3500)]),
 };
