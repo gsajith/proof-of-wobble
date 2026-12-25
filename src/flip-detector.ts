@@ -1,0 +1,98 @@
+import type { Axes, Reading } from "./motion";
+import { add, afterTurn, angleBetween, length, scale } from "./vector";
+
+/**
+ * Every limit the flip check uses. They were chosen on synthetic traces and still need tuning on
+ * real ones.
+ */
+const limits = {
+  /** The resting start: flat and still for this long. */
+  restMs: 500,
+  /**
+   * Degrees between gravity and the line through the screen. The first reading within this shows
+   * which sign means screen up, because the person has just tapped the screen.
+   */
+  screenSideDegrees: 60,
+  /** Degrees between gravity and screen up for the phone to count as flat. */
+  restTiltDegrees: 20,
+  /** Degrees per second. Turning faster than this is not still. */
+  restRotationRate: 10,
+  /** m/s² away from the average since the phone went still. Further than this is not still. */
+  restAccelerationChange: 0.6,
+  /** Degrees turned from the resting start. At least this many is upside down. */
+  upsideDownDegrees: 140,
+  /** Degrees turned from the resting start. At most this many is screen up again. */
+  screenUpDegrees: 45,
+  /** How long acceleration is smoothed over. Longer hides more of a shake but lags a fast flip. */
+  smoothingMs: 50,
+};
+
+export type FlipProgress = "waiting for rest" | "watching" | "upside down" | "passed";
+
+/** Follows one attempt. Give it readings in order, and each call returns the progress so far. */
+export function createFlipDetector(): (reading: Reading) => FlipProgress {
+  let progress: FlipProgress = "waiting for rest";
+  let previous: Reading | undefined;
+  /** The readings since the phone was last flat and still. */
+  let still: { since: number; sum: Axes; count: number } | undefined;
+  /** Gravity's direction with the screen up. Browsers disagree on the sign. */
+  let screenUp: Axes | undefined;
+  /** Gravity during the resting start. Turns are measured from it. */
+  let rest: Axes | undefined;
+
+  // Two views of where gravity points now. Both have to agree that the phone turned over, because a
+  // hard shake can point acceleration the wrong way without turning the phone.
+  let felt: Axes = { x: 0, y: 0, z: 0 }; // From acceleration, smoothed.
+  let carried = felt; // From the resting start, moved only by rotation rate.
+
+  /** Gravity's direction once the phone has been flat, screen up and still for long enough. */
+  function resting({ time, acceleration, rotationRate }: Reading): Axes | undefined {
+    const side = { x: 0, y: 0, z: Math.sign(acceleration.z) };
+    if (!screenUp && angleBetween(acceleration, side) <= limits.screenSideDegrees) screenUp = side;
+
+    const moved =
+      !still ||
+      length(rotationRate) > limits.restRotationRate ||
+      length(add(acceleration, scale(still.sum, -1 / still.count))) > limits.restAccelerationChange;
+    if (moved) {
+      still = { since: time, sum: acceleration, count: 1 };
+      return undefined;
+    }
+    still = { since: still!.since, sum: add(still!.sum, acceleration), count: still!.count + 1 };
+    if (time - still.since < limits.restMs || !screenUp) return undefined;
+    if (angleBetween(still.sum, screenUp) > limits.restTiltDegrees) return undefined;
+    return scale(still.sum, 1 / still.count);
+  }
+
+  return (reading) => {
+    if (progress === "passed") return progress;
+    const last = previous ?? reading;
+    previous = reading;
+    const elapsed = reading.time - last.time;
+
+    const old = Math.exp(-elapsed / limits.smoothingMs);
+    felt = add(scale(felt, old), scale(reading.acceleration, 1 - old));
+    // Degrees turned since the last reading, at the average of the two rates.
+    carried = afterTurn(carried, scale(add(last.rotationRate, reading.rotationRate), elapsed / 2000));
+
+    if (rest) {
+      const turns = [angleBetween(felt, rest), angleBetween(carried, rest)];
+      if (progress === "watching" && Math.min(...turns) >= limits.upsideDownDegrees) {
+        progress = "upside down";
+      } else if (progress === "upside down" && Math.max(...turns) <= limits.screenUpDegrees) {
+        progress = "passed";
+        return progress;
+      }
+    }
+
+    // Lying screen up again without a pass is a new resting start. It also clears any error that
+    // built up in `carried`.
+    const now = resting(reading);
+    if (now) {
+      rest = now;
+      carried = now;
+      progress = "watching";
+    }
+    return progress;
+  };
+}
