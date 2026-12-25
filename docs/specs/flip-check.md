@@ -20,7 +20,7 @@ A web page for iPhone. It greets the person with HELLO and a Start button. After
 6. As a person whose phone is not flat and still, I want to be asked to lay it down, so that the attempt can begin.
 7. As a person taking the flip check, I want to be told to pick the phone up, flip it upside down and flip it back, so that I know the whole action before the screen faces away from me.
 8. As a person taking the flip check, I want the signal graph to move as my phone moves, so that I can see it is really sensing me.
-9. As a person who completed a flip, I want a checkmark by the time I look at the screen again, so that I know I passed.
+9. As a person who completed a flip, I want to see the checkmark arrive soon after I look at the screen again, so that I know I passed.
 10. As a person who flipped the phone over either its long or its short edge, I want both to count, so that I can flip it naturally.
 11. As a person who flips slowly or quickly, I want either to count, so that I do not need to match a hidden speed.
 12. As a person who made a partial flip, I want to be able to try the flip again within the 15 seconds, so that one bad movement does not end the attempt.
