@@ -78,7 +78,8 @@
   font-variant-numeric: tabular-nums;
 }
 #details .number {
-  font-size: 26px;
+  font-size: min(26px, 6.6vw);
+  white-space: nowrap;
   font-weight: 800;
 }
 .unseen-text {
@@ -88,12 +89,12 @@
 .carded {
   background: #1a1210;
 }
-.carded #controls button {
+#controls.on-dark button {
   background: var(--paper);
   color: var(--ink);
   box-shadow: none;
 }
-.carded #controls button:focus-visible {
+#controls.on-dark button:focus-visible {
   outline-color: #fff;
 }
 

@@ -13,8 +13,8 @@ export function openPrintPage({ tune }: { tune: boolean }): SignalGraph {
     showTunePanel(print, tunableLook);
     const panel = document.getElementById("tune")!;
     panel.addEventListener("input", print.redraw);
-    const again = Object.assign(document.createElement("button"), { type: "button", textContent: "Replay the zoom" });
-    again.addEventListener("click", card.replay);
+    const again = Object.assign(document.createElement("button"), { type: "button", textContent: "Zoom again" });
+    again.addEventListener("click", card.zoomAgain);
     panel.append(again);
     // The controls are many, so they fold away.
     const fold = document.createElement("details");

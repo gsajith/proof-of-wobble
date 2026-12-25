@@ -11,7 +11,7 @@ export const look = {
   /** On a pass, the recorded part spreads round the whole circle. Otherwise plain ridges close it. */
   spread: false,
   /** The small phone's length as a share of the print's width. */
-  phoneSize: 0.3,
+  phoneSize: 0.35,
   /** 1 copies the phone's tilt exactly. More shows small tilts larger. */
   phoneFollow: 1,
   /** From HUMAN to the start of the zoom. */

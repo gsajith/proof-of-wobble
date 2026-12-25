@@ -34,7 +34,7 @@ export interface Card {
   /** Makes the card the whole page again. */
   close(): void;
   /** Plays an open card's zoom again. */
-  replay(): void;
+  zoomAgain(): void;
   /** How far the page has become the card, from 0 to 1. */
   opened(): number;
   /** Calls back whenever that changes. */
@@ -90,11 +90,12 @@ export function createCard(): Card {
     const lean = (degrees: number) => (calm ? 0 : open * Math.tanh(degrees / LEAN_DEGREES));
     const [leanX, leanY] = [lean(shownTurn.x), lean(shownTurn.y)];
     // It tips back on the way out, and most of that goes again.
-    const back = calm ? 0 : 5 * open + 26 * Math.sin(Math.PI * open);
+    const back = calm ? 0 : 5 * open + 34 * Math.sin(Math.PI * open);
     const float = calm ? 0 : 4 * open * Math.sin((now / FLOAT_MS) * Math.PI * 2);
-    const size = mix(1, look.cardSize, open);
-    // The card sits in the middle of what the button leaves free.
-    const rise = (-(main.clientHeight - element("action").offsetTop - controls.offsetTop) / 2 + 6) * open;
+    /** The height above the button. On a short screen it holds the card back. */
+    const free = controls.offsetTop + element("action").offsetTop;
+    const size = mix(1, Math.min(look.cardSize, (free - 24) / main.clientHeight), open);
+    const rise = ((free - main.clientHeight) / 2 + 6) * open;
 
     card.style.transform = open
       ? `translateY(${rise + float}px) scale(${size}) rotateX(${back + leanX * look.tilt}deg) ` +
@@ -108,6 +109,8 @@ export function createCard(): Card {
     space.style.opacity = String(Math.min(1, open * 8));
     glare.style.opacity = String(look.glare * open);
     glare.style.transform = `translateX(${(leanY * 0.9 + leanX * 0.5) * 33}%)`;
+    // The button is on the card at first, and on the dark ground once the card has shrunk past it.
+    controls.classList.toggle("on-dark", open > 0.35);
     details.style.opacity = String(clamp((open - 0.55) / 0.45, 0, 1));
     if (progress !== before) zoomed();
     if (progress > 0 || isOpen) step();
@@ -149,7 +152,7 @@ export function createCard(): Card {
       clearTimeout(wait);
       if (isOpen) setOpen(false);
     },
-    replay() {
+    zoomAgain() {
       if (isOpen) progress = 0;
     },
     opened,
