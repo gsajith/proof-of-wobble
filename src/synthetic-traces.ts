@@ -106,6 +106,19 @@ const turnedOver = (turn: Axes): Step[] => [lift, { ms: 600, turn }, lower, lie(
 
 const partialFlip = turnAndBack(scale(overLongEdge, 0.6), 500, 200);
 
+/** A flip, then the open card held still for a while, turned by `turn` and held there. */
+const flipThenHold = (turn: Axes) =>
+  synthesize([
+    lie(1000),
+    lift,
+    { ms: 600, turn: overLongEdge },
+    { ms: 250 },
+    { ms: 600, turn: back(overLongEdge) },
+    { ms: 5000 },
+    { ms: 500, turn },
+    { ms: 4000 },
+  ]);
+
 export const flips = {
   "long-edge": synthesize([lie(1000), ...turnAndBack(overLongEdge, 600, 250)]),
   "short-edge": synthesize([lie(1000), ...turnAndBack(overShortEdge, 700, 250)]),
@@ -134,6 +147,14 @@ export const flips = {
     { ms: 1500 },
   ]),
   "partial-then-full": synthesize([lie(1000), ...partialFlip, ...turnAndBack(overLongEdge, 600, 250)]),
+};
+
+/** Flips that end with the phone held tilted, for the card. */
+export const tilts = {
+  "flip-then-right": flipThenHold({ x: 0, y: 30, z: 0 }),
+  "flip-then-left": flipThenHold({ x: 0, y: -30, z: 0 }),
+  "flip-then-back": flipThenHold({ x: 30, y: 0, z: 0 }),
+  "flip-then-forward": flipThenHold({ x: -30, y: 0, z: 0 }),
 };
 
 export const fakes = {
@@ -180,5 +201,7 @@ export const fakes = {
     ]),
     { ms: 2300 },
   ]),
+  // Held up in front of the person, as to read it.
+  upright: synthesize([lie(1000), lift, { ms: 700, turn: { x: 80, y: 0, z: 0 } }, { ms: 14_000 }]),
   "left-upside-down": synthesize([lie(1000), ...turnedOver(overLongEdge), lie(3500)]),
 };

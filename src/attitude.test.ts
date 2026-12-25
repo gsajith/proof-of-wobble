@@ -40,6 +40,17 @@ test("a phone on a table is not held, and one in a hand is", () => {
   expect(held(recordedTraces["hand-held-level"])).toBeGreaterThan(0.95);
 });
 
+test("a real phone on a table is drawn flat, and one held up stands with its screen to the person", () => {
+  const lying = follow(recordedTraces.table);
+  for (const { up, ahead } of lying) {
+    expect(up.z).toBeGreaterThan(0.999);
+    expect(ahead.y).toBeGreaterThan(0.999);
+  }
+  const pose = follow(fakes.upright).at(-1)!;
+  expect(inWorld({ x: 0, y: 1, z: 0 }, pose).z).toBeGreaterThan(0.95);
+  expect(inWorld({ x: 0, y: 0, z: 1 }, pose).y).toBeLessThan(-0.95);
+});
+
 test("a hard shake doesn't turn the phone over", () => {
   expect(upsideDown(fakes.shake).up).toBeGreaterThan(0.5);
 });

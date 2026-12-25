@@ -6,7 +6,6 @@
 .print main {
   position: relative;
   padding: 0;
-  perspective: 1100px;
 }
 .print #countdown {
   display: none;
@@ -37,23 +36,128 @@
   position: fixed;
   inset: 0;
   opacity: 0;
-  background: radial-gradient(circle at 50% 55%, #6b5347, #1a1210 85%);
+  background: #fff;
 }
 #shadow {
   position: absolute;
   inset: 0;
   opacity: 0;
-  background: #000;
+  background: #4a1608;
   border-radius: 40px;
-  filter: blur(26px);
+  filter: blur(22px);
   will-change: transform;
 }
-/* Wide enough to stay over the card however far it slides. */
+/* What shows of the card's thickness when it tilts. */
+.edge {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  background: #8f220a;
+  will-change: transform;
+}
+/* The card's shine. The foil and the seal are under the ink, and the light is over it. */
+#foil,
+#seal,
+#raised {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+#foil,
+#seal {
+  z-index: -1;
+  opacity: 0;
+}
+#seal {
+  border-radius: 50%;
+  background: #d9d3cf;
+}
+/* These soft layers slide and nothing else, so no frame repaints them. They are small and drawn six
+   times as large, because at three times the card's size each would take 80 MB on an iPhone. */
+#bands,
+#shade,
+#halo,
 #glare {
   position: absolute;
-  inset: 0 -100%;
-  opacity: 0;
+  inset: 25%;
   pointer-events: none;
+  will-change: transform;
+}
+#bands {
+  background: repeating-linear-gradient(
+    112deg,
+    #ff7a3c 0,
+    #ffd84a 5%,
+    #7ff0a0 9%,
+    #62d6ff 13%,
+    #b79bff 17%,
+    #ff8fd0 21%,
+    #ff7a3c 26%
+  );
+}
+[data-finish="gold"] #bands {
+  background: repeating-linear-gradient(112deg, #ff6a1f 0, #ffb52e 6%, #fff0b0 9%, #ffc83d 12%, #e88a12 18%, #ff6a1f 25%);
+}
+/* The card's own orange, except near the light. */
+#shade {
+  background: radial-gradient(circle closest-side, transparent 10%, rgb(255 82 38 / 0.35) 32%, rgb(255 82 38 / 0.72) 60%);
+}
+.flecks {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background-size: 128px 128px;
+  will-change: opacity;
+}
+.flecks:nth-last-child(2) {
+  background-position: 47px 83px;
+}
+#spectrum,
+#glints {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  will-change: transform;
+}
+#spectrum {
+  background: conic-gradient(#ff8fb0, #ffd97a, #a8f5b0, #8adcff, #b8a4ff, #ff9fe0, #ffd97a, #a8f5b0, #8adcff, #b8a4ff, #ff8fb0);
+}
+[data-finish="gold"] #spectrum {
+  background: conic-gradient(#d99a1c, #fff0b0, #e8a92a, #fff6cf, #c98612, #ffe08a, #e0a024, #fff0b0, #d99a1c);
+}
+#glints {
+  background: conic-gradient(
+    transparent 0 6%,
+    rgb(255 255 255 / 0.85) 12%,
+    transparent 18% 32%,
+    rgb(60 40 80 / 0.25) 37%,
+    transparent 42% 56%,
+    rgb(255 255 255 / 0.85) 62%,
+    transparent 68% 82%,
+    rgb(60 40 80 / 0.25) 87%,
+    transparent 92%
+  );
+}
+#halo {
+  opacity: 0;
+  mix-blend-mode: overlay;
+  background: radial-gradient(circle closest-side, #fff 0, rgb(255 255 255 / 0.55) 16%, transparent 42%);
+}
+#glare {
+  opacity: 0;
+  background: radial-gradient(
+    circle closest-side,
+    rgb(255 255 255 / 0.95) 0,
+    rgb(255 255 255 / 0.4) 6%,
+    rgb(255 255 255 / 0.12) 16%,
+    transparent 32%
+  );
+}
+[data-finish="streak"] #glare {
+  inset: 0 -100%;
   background: linear-gradient(
     112deg,
     transparent 38%,
@@ -66,6 +170,10 @@
     transparent 61%
   );
 }
+[data-finish="streak"] :is(#halo, #foil, #seal),
+:is([data-finish="seal"], [data-finish="ink"]) #foil {
+  display: none;
+}
 /* Where the button was before it moved off the card. */
 #details {
   position: absolute;
@@ -75,7 +183,6 @@
   font-weight: 700;
   font-size: 18px;
   line-height: 1.3;
-  font-variant-numeric: tabular-nums;
 }
 #details .number {
   font-size: min(26px, 6.6vw);
@@ -87,15 +194,12 @@
   clip-path: inset(50%);
 }
 .carded {
-  background: #1a1210;
+  background: #fff;
 }
-#controls.on-dark button {
+#controls.off-card button {
   background: var(--paper);
   color: var(--ink);
   box-shadow: none;
-}
-#controls.on-dark button:focus-visible {
-  outline-color: #fff;
 }
 
 /* The tuning controls scroll in front of the page. */
@@ -107,6 +211,7 @@
   max-width: 340px;
   background: #fff;
   color: var(--ink);
+  border: 2px solid var(--ink);
 }
 .print #tune-fold summary {
   min-height: 44px;

@@ -1,13 +1,16 @@
+import { createEmboss, fleckTile } from "./emboss";
 import { mix } from "./line";
 import type { Reading, Trace } from "./motion";
 import { look } from "./print-settings";
 import { clamp, easeInOut } from "./signal-graph";
+import { followTilt } from "./tilt";
 
-/** The card swings back to the middle over about this long, however the phone is then held. */
-const LEVEL_MS = 2500;
-/** Degrees the phone turns for the card to turn about three quarters of the way. */
-const LEAN_DEGREES = 25;
+/** The card's edge is this many copies of it, one behind the other. */
+const EDGES = 5;
+/** Pixels from the eye to the card. */
+const PERSPECTIVE = 1600;
 const CLOSE_MS = 450;
+const LIGHT_MS = 350;
 const FLOAT_MS = 5200;
 
 /** No I, L, O or U, which are easy to misread. */
@@ -39,6 +42,8 @@ export interface Card {
   opened(): number;
   /** Calls back whenever that changes. */
   onZoom(callback: () => void): void;
+  /** Call this when the ink on the canvas has changed. The seal goes behind the checkmark. */
+  inked(seal: { x: number; y: number; radius: number }): void;
   /** Turns the open card against the phone's own turn. */
   lean(reading: Reading): void;
 }
@@ -54,9 +59,28 @@ export function createCard(): Card {
   const theme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
   const paper = theme?.content ?? "";
   details.setAttribute("role", "status");
-  card.append(element("stage"), element("message"), details, glare);
+  const drawing = document.querySelector("canvas")!;
+  const raised = Object.assign(document.createElement("canvas"), { id: "raised" });
+  const [foil, bands, shade, seal, spectrum, glints, halo] = ["foil", "bands", "shade", "seal", "spectrum", "glints", "halo"].map(create) as
+    [HTMLDivElement, HTMLDivElement, HTMLDivElement, HTMLDivElement, HTMLDivElement, HTMLDivElement, HTMLDivElement];
+  /** Specks of glitter. Each layer flashes at its own tilts. */
+  const flecks = (on: HTMLElement) =>
+    [0, 1, 2].map((phase) => {
+      const layer = Object.assign(document.createElement("div"), { className: "flecks" });
+      layer.style.backgroundImage = `url(${fleckTile().toDataURL()})`;
+      on.append(layer);
+      return { layer, phase };
+    });
+  foil.append(bands, shade);
+  seal.append(spectrum, glints);
+  const glitter = [...flecks(foil), ...flecks(seal)];
+  card.append(foil, seal, element("stage"), element("message"), details, raised, halo, glare);
+  const emboss = createEmboss(raised, drawing, () => [
+    ...card.querySelectorAll<HTMLElement>("#details .number"),
+  ]);
   controls.append(element("trace"), element("action"));
-  main.append(space, shadow, card, controls);
+  const edges = Array.from({ length: EDGES }, () => Object.assign(document.createElement("div"), { className: "edge" }));
+  main.append(space, shadow, ...edges, card, controls);
   document.documentElement.classList.add("print");
 
   let wait: ReturnType<typeof setTimeout> | undefined;
@@ -66,10 +90,10 @@ export function createCard(): Card {
   let zoomed = () => {};
   let frame = 0;
   let lastFrame = 0;
-  /** Degrees the phone has turned around its x and y axes lately. */
-  let turned = { x: 0, y: 0 };
-  let shownTurn = { x: 0, y: 0 };
-  let lastReading: number | undefined;
+  const tilt = followTilt();
+  let shown = { x: 0, y: 0 };
+  /** How far the light on the ink has come on. */
+  let lit = 0;
 
   const opened = () => easeInOut(progress);
 
@@ -86,32 +110,67 @@ export function createCard(): Card {
     const open = opened();
 
     const ease = 1 - Math.exp(-elapsed / 60);
-    shownTurn = { x: mix(shownTurn.x, turned.x, ease), y: mix(shownTurn.y, turned.y, ease) };
-    const lean = (degrees: number) => (calm ? 0 : open * Math.tanh(degrees / LEAN_DEGREES));
-    const [leanX, leanY] = [lean(shownTurn.x), lean(shownTurn.y)];
-    // It tips back on the way out, and most of that goes again.
-    const back = calm ? 0 : 5 * open + 34 * Math.sin(Math.PI * open);
+    const lean = tilt.lean(screen.orientation?.angle);
+    shown = { x: mix(shown.x, lean.x, ease), y: mix(shown.y, lean.y, ease) };
+    const [leanX, leanY] = calm ? [0, 0] : [shown.x * open, shown.y * open];
+    // It tips back on the way out, and ends straight, so that each tilt turns it around one axis alone.
+    const arc = calm ? 0 : Math.sin(Math.PI * open);
+    const back = 36 * arc;
     const float = calm ? 0 : 4 * open * Math.sin((now / FLOAT_MS) * Math.PI * 2);
     /** The height above the button. On a short screen it holds the card back. */
     const free = controls.offsetTop + element("action").offsetTop;
     const size = mix(1, Math.min(look.cardSize, (free - 24) / main.clientHeight), open);
     const rise = ((free - main.clientHeight) / 2 + 6) * open;
 
-    card.style.transform = open
-      ? `translateY(${rise + float}px) scale(${size}) rotateX(${back + leanX * look.tilt}deg) ` +
-        `rotateY(${-leanY * look.tilt}deg) rotateZ(${calm ? 0 : -2 * open}deg)`
-      : "";
-    card.style.borderRadius = `${30 * Math.min(1, open * 3)}px`;
+    const turned =
+      `translateY(${rise + float}px) perspective(${PERSPECTIVE}px) scale(${size}) ` +
+      `rotateX(${back + leanX * look.tilt}deg) rotateY(${-leanY * look.tilt}deg) rotateZ(${-3 * arc}deg)`;
+    const radius = `${30 * Math.min(1, open * 3)}px`;
+    card.style.transform = open ? turned : "";
+    card.style.borderRadius = radius;
+    for (const [i, edge] of edges.entries()) {
+      edge.style.transform = `${turned} translateZ(${-look.thickness * open * (1 - i / EDGES)}px)`;
+      edge.style.borderRadius = radius;
+      edge.style.visibility = open ? "visible" : "hidden";
+    }
     shadow.style.transform =
-      `translate(${-leanY * 34}px, ${rise + 30 * open - leanX * 34 - float}px) scale(${size * 0.97}) ` +
-      `rotateX(${back}deg) rotateZ(${calm ? 0 : -2 * open}deg)`;
+      `translate(${-leanY * 34}px, ${rise + 30 * open - leanX * 34 - float}px) perspective(${PERSPECTIVE}px) ` +
+      `scale(${size * 0.97}) rotateX(${back}deg) rotateZ(${-3 * arc}deg)`;
     shadow.style.opacity = String(look.shadow * open);
     space.style.opacity = String(Math.min(1, open * 8));
-    glare.style.opacity = String(look.glare * open);
-    glare.style.transform = `translateX(${(leanY * 0.9 + leanX * 0.5) * 33}%)`;
-    // The button is on the card at first, and on the dark ground once the card has shrunk past it.
-    controls.classList.toggle("on-dark", open > 0.35);
-    details.style.opacity = String(clamp((open - 0.55) / 0.45, 0, 1));
+    /** The one light, in shares of the card. It is above the middle, and slides as the card turns. */
+    const light = { x: 0.5 + leanY * 0.6, y: 0.3 + leanX * 0.6 };
+    if (card.dataset.finish !== look.finish) card.dataset.finish = look.finish;
+    // Soft layers are half the card's size, drawn six times as large. See print.css.
+    const slide = (x: number, y: number) => `translate(${x * 200}%, ${y * 200}%) scale(6)`;
+    const follow = slide(light.x - 0.5, light.y - 0.5);
+    // The streak runs from edge to edge, so it only slides sideways.
+    glare.style.transform = look.finish === "streak" ? `translateX(${(leanY * 0.9 + leanX * 0.5) * 33}%)` : follow;
+    halo.style.transform = shade.style.transform = follow;
+    glare.style.opacity = halo.style.opacity = String(look.glare * open);
+    // The colours go the other way, as a hologram's do, so the hue at any one spot changes with the tilt.
+    bands.style.transform = slide(-leanY * 0.7, -leanX * 0.7);
+    const spin = (leanY + leanX) * 150;
+    spectrum.style.transform = `rotate(${-spin}deg)`;
+    glints.style.transform = `rotate(${spin * 0.6 - 30}deg)`;
+    for (const { layer, phase } of glitter) {
+      const flash = 0.5 + 0.5 * Math.sin(leanY * 9 + leanX * 7 + (phase * Math.PI * 2) / 3);
+      layer.style.opacity = String(look.sparkle * flash);
+    }
+    foil.style.opacity = String(look.foil * open);
+    seal.style.opacity = String(open);
+    // The button is on the card at first, and on the white ground once the card has shrunk past it.
+    controls.classList.toggle("off-card", open > 0.35);
+    // The card has no room for the message, so the drawing grows into its place.
+    const message = element("message");
+    message.style.marginTop = open ? `${-message.offsetHeight * open}px` : "";
+    message.style.opacity = String(clamp(1 - open * 3, 0, 1));
+    const written = clamp((open - 0.55) / 0.45, 0, 1);
+    details.style.opacity = String(written);
+    // Copying the ink on every frame of the zoom would slow it, so the light comes on once it is over.
+    lit = clamp(lit + (progress === 1 ? elapsed / LIGHT_MS : -elapsed / 80), 0, 1);
+    raised.style.opacity = String(calm ? Number(progress === 1) : lit);
+    if (progress === 1) emboss.draw({ x: leanX, y: leanY }, light);
     if (progress !== before) zoomed();
     if (progress > 0 || isOpen) step();
     else details.replaceChildren();
@@ -124,7 +183,7 @@ export function createCard(): Card {
     clearTimeout(wait);
     isOpen = next;
     document.documentElement.classList.toggle("carded", next);
-    if (theme) theme.content = next ? "#1a1210" : paper;
+    if (theme) theme.content = next ? "#ffffff" : paper;
     lastFrame = performance.now();
     step();
   }
@@ -143,7 +202,6 @@ export function createCard(): Card {
     open(trace) {
       const passed = new Date();
       wait = setTimeout(() => {
-        turned = { x: 0, y: 0 };
         write(trace, passed);
         setOpen(true);
       }, look.zoomWaitMs);
@@ -159,12 +217,21 @@ export function createCard(): Card {
     onZoom(callback) {
       zoomed = callback;
     },
-    lean({ time, rotationRate }) {
-      const elapsed = Math.min(100, time - (lastReading ?? time));
-      lastReading = time;
-      const kept = Math.exp(-elapsed / LEVEL_MS);
-      const turn = (old: number, rate: number) => clamp(old * kept + (rate * elapsed) / 1000, -90, 90);
-      turned = { x: turn(turned.x, rotationRate.x), y: turn(turned.y, rotationRate.y) };
+    inked({ x, y, radius }) {
+      const stage = element("stage");
+      const at = { x: stage.offsetLeft + x, y: stage.offsetTop + y, radius };
+      emboss.changed(at);
+      Object.assign(seal.style, {
+        left: `${at.x - radius}px`,
+        top: `${at.y - radius}px`,
+        width: `${radius * 2}px`,
+        height: `${radius * 2}px`,
+      });
+    },
+    lean(reading) {
+      tilt.add(reading);
+      // The hand is still coming back from the flip during the zoom. What counts is how it then holds the card.
+      if (progress < 1) tilt.restart();
     },
   };
 }

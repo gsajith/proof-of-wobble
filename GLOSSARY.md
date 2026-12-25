@@ -53,8 +53,12 @@ The edge that goes once round the print in the 15 seconds a person has for the f
 _Avoid_: Progress ring, spinner
 
 **Card**:
-What the page becomes after a pass with the print: an orange card that says VERIFIED HUMAN and turns against the phone.
+What the page becomes after a pass with the print: an orange foil card that says VERIFIED HUMAN and turns against the phone.
 _Avoid_: Badge, certificate, licence
+
+**Seal**:
+The round patch of foil behind the checkmark on the card. It is decoration.
+_Avoid_: Hologram, badge
 
 **Verification number**:
 The code on the card, made from the motion and the time of the pass. It is decoration, and nothing checks it.

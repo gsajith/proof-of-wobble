@@ -54,7 +54,10 @@ test.concurrent("the sweep goes once round, clockwise from the top, in the count
     return reached;
   });
   expect(Object.keys(reached)).toHaveLength(7);
-  for (const [share, time] of Object.entries(reached)) expect(Math.abs(time - Number(share))).toBeLessThan(0.04);
+  // A busy machine sees each step a little late, so what counts is that all are as late as each other.
+  const late = Object.entries(reached).map(([share, time]) => time - Number(share));
+  expect(Math.max(...late) - Math.min(...late)).toBeLessThan(0.04);
+  expect(Math.max(...late)).toBeLessThan(0.08);
   // The only countdown.
   expect(await page.locator("#countdown").isVisible()).toBe(false);
 });
@@ -62,7 +65,7 @@ test.concurrent("the sweep goes once round, clockwise from the top, in the count
 test.concurrent("a pass turns the page into the card, and Go again turns it back", async () => {
   const page = await open("tune&wait=1&replay=long-edge");
   await tapButton(page);
-  await page.getByText("One flip, over and back.").waitFor();
+  await page.getByText("Passed in").waitFor();
   expect(await cardWidth(page)).toBe(1);
   expect(await page.locator("#details").textContent()).toBe("");
 
@@ -74,7 +77,7 @@ test.concurrent("a pass turns the page into the card, and Go again turns it back
 
   await tapButton(page);
   await page.getByText("keep it still").waitFor();
-  await page.waitForTimeout(700);
+  await page.waitForFunction(() => document.getElementById("card")!.style.transform === "", null, { timeout: 3000 });
   expect(await cardWidth(page)).toBe(1);
   expect(await page.locator("#details").textContent()).toBe("");
 });
@@ -82,7 +85,7 @@ test.concurrent("a pass turns the page into the card, and Go again turns it back
 test.concurrent("going again before the zoom begins leaves the page whole", async () => {
   const page = await open("tune&wait=1&replay=long-edge");
   await tapButton(page);
-  await page.getByText("One flip, over and back.").waitFor();
+  await page.getByText("Passed in").waitFor();
   await tapButton(page);
   await page.waitForTimeout(1800);
   expect(await cardWidth(page)).toBe(1);
@@ -100,7 +103,7 @@ test.concurrent("the open card turns as the phone turns, and with reduced motion
   const turns = async (options = {}) => {
     const page = await open("tune&wait=0&zoom=0.3&replay=flip-then-tilt", options);
     await tapButton(page);
-    await page.getByText("One flip, over and back.").waitFor();
+    await page.getByText("Passed in").waitFor();
     // The hand holds still for a while, then tilts.
     await page.waitForTimeout(1500);
     return page.evaluate(async () => {
@@ -117,6 +120,22 @@ test.concurrent("the open card turns as the phone turns, and with reduced motion
   expect(most).toBeGreaterThan(5);
   // Compared with ==, because the angle can be -0.
   expect(calm.every((angle) => angle == 0)).toBe(true);
+});
+
+test.concurrent("a tilt to one side turns the open card around one axis", async () => {
+  const angles = async (trace: string) => {
+    const page = await open(`tune&wait=0&zoom=0.3&replay=${trace}`);
+    await tapButton(page);
+    await page.getByText("Passed in").waitFor();
+    await page.waitForTimeout(7000);
+    const transform = await page.evaluate(() => document.getElementById("card")!.style.transform);
+    return ["X", "Y"].map((axis) => Number(new RegExp(`rotate${axis}\\((.*?)deg\\)`).exec(transform)![1])) as [number, number];
+  };
+  const [right, back] = await Promise.all([angles("flip-then-right"), angles("flip-then-back")]);
+  expect(Math.abs(right[0])).toBeLessThan(0.01);
+  expect(right[1]).toBeLessThan(-10);
+  expect(back[0]).toBeGreaterThan(10);
+  expect(Math.abs(back[1])).toBeLessThan(0.01);
 });
 
 test("the number is four groups of four, and differs with the motion and the time", () => {

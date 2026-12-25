@@ -19,6 +19,8 @@ export interface Tunable<Values> {
   values: Values;
   sliders: readonly Slider<Values>[];
   switches?: readonly { label: string; name: string; key: keyof Values }[];
+  /** One of a few named values. `options` maps each to its label. */
+  choices?: readonly { label: string; name: string; key: keyof Values; options: Readonly<Record<string, string>> }[];
 }
 
 const times: Tunable<typeof limits> = {
@@ -55,8 +57,22 @@ export function showTunePanel<Look extends object>(graph: SignalGraph, look?: Tu
     return { input, value };
   }
 
-  function addControls<Values extends object>({ values, sliders, switches = [] }: Tunable<Values>) {
-    const settings = values as Record<keyof Values, number | boolean>;
+  function addControls<Values extends object>({ values, sliders, switches = [], choices = [] }: Tunable<Values>) {
+    const settings = values as Record<keyof Values, number | boolean | string>;
+    for (const { label, name, key, options } of choices) {
+      const row = document.createElement("label");
+      const select = Object.assign(document.createElement("select"), { name });
+      select.append(...Object.entries(options).map(([value, text]) => new Option(text, value)));
+      row.append(label, select);
+      panel.append(row);
+      const asked = params.get(name);
+      if (asked && Object.hasOwn(options, asked)) settings[key] = asked;
+      select.value = String(settings[key]);
+      select.addEventListener("change", () => {
+        settings[key] = select.value;
+        keep(name, select.value);
+      });
+    }
     for (const { label, name, key, min, max, step, unit = "", per = 1 } of sliders) {
       const { input, value } = control(label, name, "range");
       Object.assign(input, { min, max, step });

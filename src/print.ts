@@ -167,20 +167,32 @@ export function createPrint(canvas: HTMLCanvasElement, card: Card): SignalGraph 
     ctx.globalCompositeOperation = "destination-out";
     disc(radius * DISC * grown + look.stroke * 0.6);
     ctx.restore();
+    // On the card the disc gives way to the foil seal under it, and the checkmark turns black.
+    const sealed = mark === "check" && look.finish !== "streak" ? card.opened() : 0;
+    const alpha = ctx.globalAlpha;
+    ctx.globalAlpha = alpha * (1 - sealed);
     disc(radius * DISC * grown);
+    ctx.globalAlpha = alpha;
 
     const drawn = calm ? 1 : easeInOut(clamp((t - 0.3) / 0.6, 0, 1));
     if (drawn === 0) return;
     ctx.save();
-    ctx.strokeStyle = PAPER;
     const size = radius * DISC * 1.25;
-    for (const path of marks[mark]) {
-      ctx.beginPath();
-      for (const [x, y] of firstPart(path, drawn)) ctx.lineTo(cx + (x - 0.5) * size, cy + (y - 0.5) * size);
-      ctx.lineWidth = radius * DISC * 0.27;
-      ctx.lineJoin = "miter";
-      ctx.stroke();
-    }
+    ctx.lineWidth = radius * DISC * 0.27;
+    ctx.lineJoin = "miter";
+    const stroke = () => {
+      for (const path of marks[mark]) {
+        ctx.beginPath();
+        for (const [x, y] of firstPart(path, drawn)) ctx.lineTo(cx + (x - 0.5) * size, cy + (y - 0.5) * size);
+        ctx.stroke();
+      }
+    };
+    // Cut out of the disc, so that all that is on the canvas is ink.
+    ctx.globalCompositeOperation = "destination-out";
+    stroke();
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = alpha * sealed;
+    if (sealed) stroke();
     ctx.restore();
   }
 
@@ -238,7 +250,8 @@ export function createPrint(canvas: HTMLCanvasElement, card: Card): SignalGraph 
     };
     if (phoneOpen > 0) {
       const size = radius * 2 * look.phoneSize * easeInOut(phoneOpen);
-      drawPhone(ctx, [middle[0], middle[1] + size * 0.12], size, shown, shown.lift, look.phoneFollow, { ink: INK, paper: PAPER });
+      const view = { lift: shown.lift, follow: look.phoneFollow, camera: look.phoneCamera };
+      drawPhone(ctx, middle, size, shown, view, { ink: INK, paper: PAPER });
     }
     if (line === "check" || line === "cross") drawMark(middle, radius, line, calm ? 1 : clamp((result - 0.15) / 0.85, 0, 1));
 
@@ -247,6 +260,7 @@ export function createPrint(canvas: HTMLCanvasElement, card: Card): SignalGraph 
     if (wordOpen === 0) shownWord = word;
     if (fontReady) drawWord(width, top);
 
+    card.inked({ x: middle[0], y: middle[1], radius: radius * DISC });
     const moving = Math.abs(shown.lift - (attitude.held ? 1 : 0)) > 0.01 || (phoneOpen > 0 && phoneOpen < 1);
     if (last || moving || shownWord !== word || wordOpen < 1 || (isResult(line) && result < 1)) redraw();
   }

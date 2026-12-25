@@ -5,14 +5,15 @@
 // It needs Playwright's WebKit: npx playwright-core install webkit. The films need ffmpeg.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync } from "node:fs";
-import { webkit } from "playwright-core";
+import { chromium, webkit } from "playwright-core";
 
 const [base, out] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const FRAME_MS = 1000 / 30;
 /** The films' clock, which the card shows. */
 const NOW = Date.parse("2026-12-24T20:30");
-const browser = await webkit.launch();
+// Headless WebKit on Linux paints 3D turns skewed, so shoot the card with CHROMIUM=1 there.
+const browser = await (process.env.CHROMIUM ? chromium : webkit).launch();
 const run = (name) => `?replay=${name}&tap`;
 const print = (name) => `?print&replay=${name}&tap`;
 
@@ -66,12 +67,19 @@ const states = {
   "print-2-lifted": [print("flip-then-tilt"), 1500],
   "print-3-turning": [print("flip-then-tilt"), 1850],
   "print-4-upside-down": [print("flip-then-tilt"), 2250],
+  "print-phone-flat": [print("table"), 3000],
+  "print-phone-face-down": [print("left-upside-down"), 4500],
+  "print-phone-upright": [print("upright"), 4500],
   "print-5-half-time": [print("wobbly-no-flip"), 8500],
   "print-6-passed": [print("flip-then-tilt"), 5000],
   "print-7-zooming": [print("flip-then-tilt"), 5800],
   "print-8-card": [print("flip-then-tilt"), 7300],
   "print-9-card-tilted": [print("flip-then-tilt"), 8300],
   "print-10-card-tilted-back": [print("flip-then-tilt"), 9900],
+  "print-card-right": [print("flip-then-right"), 9500],
+  "print-card-left": [print("flip-then-left"), 9500],
+  "print-card-back": [print("flip-then-back"), 9500],
+  "print-card-forward": [print("flip-then-forward"), 9500],
   "print-11-failed": [print("wobbly-no-flip"), 16_500],
   "print-reduced-motion-card": [print("flip-then-tilt"), 7300, { motion: "reduce" }],
 };

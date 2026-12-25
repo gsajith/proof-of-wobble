@@ -66,10 +66,13 @@ A web page for iPhone. It greets the person with HELLO and a Start button. After
 
 - `?print` opens a second look that may replace the first (ADR 0007). The flip check itself is the same.
 - The signal is drawn as a print. Its rings are faint before Start. The sweep inks them clockwise from the top over the 15 seconds, and the phone's motion bends them where the sweep is. There is no countdown bar.
-- A small phone in the middle of the print moves as the real one does. The rotation rate turns it and gravity corrects it. Nothing senses which way the phone points on the table, so the drawing slowly drifts back to straight.
+- A small phone in the middle of the print moves as the real one does. The rotation rate turns it and gravity corrects it. Nothing senses which way the phone points on the table, so the drawing slowly drifts back to straight. It is seen from 35° above a table, with a shadow under it, so that a phone lying flat looks like one.
 - On a pass, plain rings close the rest of the circle and the checkmark takes the small phone's place. On a fail, the X does.
-- One second after a pass the page itself shrinks and tips back until it is the card. It gains VERIFIED, the verification number, and the date and time of the pass.
-- The card turns against the phone, with glare and a shadow. That comes from the same readings as the flip, so replayed traces show it too. The card swings back to the middle within a few seconds, however the phone is held.
+- One second after a pass the page itself shrinks and tips back until it is the card. It gains VERIFIED, the verification number, and the date and time of the pass. The drawing grows into the room of the message, which only says how many seconds the pass took. The ground behind the card is white.
+- The card has a thick edge and a shadow, and turns against the phone. That comes from the same readings as the flip, so replayed traces show it too. The tilt counts from how the phone is held when the zoom ends, and a new way of holding it becomes the middle over about 20 seconds.
+- Side to side turns the card around its vertical axis alone, and back and forward around its horizontal axis alone. A small stray turn around the other axis is left out.
+- One light follows the tilt. It drives the glare, the hue and glitter of the foil, and the bright rims that make the ink look raised. Away from it the ink is flat black.
+- The checkmark is black on a round foil seal. The tuning panel picks the finish: foil over the whole card, the seal alone, the seal and foil ink, gold, or a plain streak without foil.
 - With reduced motion the card appears without a zoom and does not turn. The small phone still shows how the phone is held, without easing.
 - `?print&tune` adds every setting of the look to the tuning panel. After a replayed trace, the phone's own sensors move the card.
 

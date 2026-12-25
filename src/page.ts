@@ -16,6 +16,7 @@ interface Screen {
   line: Line;
   /** For screen readers, which can't read the word. */
   title: string;
+  /** What the page says under the word. A pass says how long it took. */
   instruction: string;
   button?: string;
 }
@@ -75,7 +76,7 @@ const screens: Record<PageState, Screen> = {
     word: "HUMAN",
     line: "check",
     title: "You're human",
-    instruction: "One flip, over and back.",
+    instruction: "",
     button: "Go again",
   },
   failed: {
@@ -116,6 +117,8 @@ export function startPage(
   const { signal } = unhook;
   let attempt: AbortController | undefined;
   let state: PageState | undefined;
+  let startedAt = 0;
+  let flippedAt = 0;
   /** What happens when the attempt's countdown runs out. */
   let timeUp = () => {};
 
@@ -135,7 +138,8 @@ export function startPage(
     // Before the text, which can change the canvas's size.
     graph.show(screen.word, screen.line);
     element("title").textContent = screen.title;
-    write("instruction", screen.instruction);
+    const seconds = ((flippedAt - startedAt) / 1000).toFixed(1);
+    write("instruction", next === "passed" ? `Passed in ${seconds} seconds.` : screen.instruction);
     write("button", screen.button ?? "");
     action.hidden = !screen.button;
     button.classList.toggle("quiet", underWay(next));
@@ -158,6 +162,7 @@ export function startPage(
     attempt?.abort();
     const current = new AbortController();
     attempt = current;
+    startedAt = performance.now();
     show("asking");
     timeUp = () => {
       endAttempt("failed");
@@ -197,6 +202,8 @@ export function startPage(
       const next = detect(reading, timeIsUp);
       // Only on a change, so VoiceOver reads each message once.
       if (next !== progress) {
+        // A pass is shown a moment after the flip is done.
+        if (next === "flipped" || (next === "passed" && progress !== "flipped")) flippedAt = performance.now();
         if (next === "flipped" || next === "too late") countdown.hidden = true;
         else show(next);
         // The resting start is done, or the flip is.
